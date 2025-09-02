@@ -6,7 +6,7 @@ const { getOrganisationGroupSummary } = require('./analyticsController');
 
 const createInventoryController = async (req, res) => {
   try {
-    const { inventoryType, email, organisation, donorDetails } = req.body;
+    const { inventoryType, email, organisation, donorDetails, hospitalId } = req.body;
 
     // find user making the request
     const user = await userModel.findById(req.user.userId);
@@ -56,11 +56,17 @@ const createInventoryController = async (req, res) => {
       }
     }
 
-    // organisations create OUT for a hospital (email is hospital email)
+    // organisations create OUT for a hospital (prefer explicit hospitalId, otherwise find by email)
     if (inventoryType === "out" && user.role === "organisation") {
-      const hospitalUser = await userModel.findOne({ email, role: 'hospital' });
+      let hospitalUser = null;
+      if (hospitalId) {
+        hospitalUser = await userModel.findOne({ _id: hospitalId, role: 'hospital' });
+      }
+      if (!hospitalUser && email) {
+        hospitalUser = await userModel.findOne({ email, role: 'hospital' });
+      }
       if (!hospitalUser) {
-        return res.status(400).json({ success: false, message: "Hospital not found for provided email" });
+        return res.status(400).json({ success: false, message: "Hospital not found for provided identifier" });
       }
       req.body.hospital = hospitalUser._id;
       req.body.organisation = user._id;

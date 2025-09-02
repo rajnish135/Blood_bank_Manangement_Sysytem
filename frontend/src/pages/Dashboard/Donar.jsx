@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import Layout from '../../components/shared/Layout/Layout'
 import API from "../../services/API";
 import moment from 'moment';
-import { ProgressBar } from "react-loader-spinner";
+import Spinner from '../../components/shared/Spinner';
 import Modal from '../../components/shared/modal/Modal';
 
 
@@ -35,17 +35,7 @@ const Donar = () => {
           <h4 className="m-0">Donors</h4>
         </div>
         {temp ? (
-        <div className="d-flex justify-content-center align-items-center">
-          <ProgressBar
-            visible={true}
-            height="200"
-            width="200"
-            color="#4fa94d"
-            ariaLabel="progress-bar-loading"
-            wrapperStyle={{}}
-            wrapperClass=""
-          />
-        </div>
+        <div className="d-flex justify-content-center align-items-center"><Spinner size={80} /></div>
       ) : (
         <div className="container mt-2">
           <table className="table m-3 border-primary">

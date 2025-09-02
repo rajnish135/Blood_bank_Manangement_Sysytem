@@ -1,49 +1,151 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Layout from '../../components/shared/Layout/Layout'
 import API from '../../services/API';
 import moment from 'moment';
-import { ProgressBar } from 'react-loader-spinner';
+import Spinner from '../../components/shared/Spinner';
 import Modal from '../../components/shared/modal/Modal';
+import { useSelector } from 'react-redux';
 
 const Hospital = () => {
+    const { user } = useSelector((state)=>state.auth);
+    const isHospital = user?.role === 'hospital';
+
+    // Organisation perspective (existing list of hospitals)
     const [data, setData] = useState([]);
     const [temp,setTemp] = useState(false);
     const [browse, setBrowse] = useState({ open: false, list: [], search: '' });
-    //find donar records
-    const getDonars = async () => {
+
+    const loadOrgPerspective = async () => {
       try {
         const { data } = await API.get("/inventory/hospital-stats");
-        if (data?.success) {
-          setData(data?.rows);
-        }
+        if (data?.success) setData(data?.rows);
       } catch (error) {
         console.log(error);
-      }finally{
+      } finally {
         setTemp(false);
       }
     };
-  
+
+    // Hospital dashboard data
+    const [requests, setRequests] = useState([]);
+    const [received, setReceived] = useState([]);
+    const [orgs, setOrgs] = useState([]);
+    const [lastRefreshedAt, setLastRefreshedAt] = useState(Date.now());
+
+    const loadHospitalDashboard = async () => {
+      try {
+        const [reqRes, invRes, orgRes] = await Promise.all([
+          API.get('/requests/hospital'),
+          API.post('/inventory/get-inventory-hospital', { filters: { inventoryType: 'out', hospital: user?._id } }),
+          API.get('/inventory/get-organisation-for-hospital'),
+        ]);
+        if (reqRes?.data?.success) setRequests(reqRes.data.requests || []);
+        if (invRes?.data?.success) setReceived(invRes.data.inventory || []);
+        if (orgRes?.data?.success) setOrgs(orgRes.data.organisations || []);
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setTemp(false);
+      }
+    };
+
     useEffect(() => {
         setTemp(true);
-        getDonars();
-    }, []);
+        if (isHospital) loadHospitalDashboard(); else loadOrgPerspective();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isHospital]);
+
+    useEffect(() => {
+      if (!isHospital) return;
+      const id = setInterval(() => { loadHospitalDashboard(); setLastRefreshedAt(Date.now()); }, 30000);
+      return () => clearInterval(id);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isHospital]);
+
+    const stats = useMemo(() => {
+      if (!isHospital) return null;
+      const totalRequested = requests.reduce((s,r)=> s + (r.quantity||0), 0);
+      const fulfilledCount = requests.filter(r=>r.status==='fulfilled').length;
+      const lastRequest = requests.reduce((max,r)=> (!max || new Date(r.createdAt) > new Date(max)) ? r.createdAt : max, null);
+      const pending = requests.filter(r=>r.status==='pending').length;
+      const totalReceived = received.reduce((s,i)=> s + (i.quantity||0), 0);
+      return { totalRequested, fulfilledCount, lastRequest, pending, totalReceived };
+    }, [isHospital, requests, received]);
   
     return (
       <Layout>
           {temp ? (
-          <div className="d-flex justify-content-center align-items-center">
-            <ProgressBar
-              visible={true}
-              height="200"
-              width="200"
-              color="#4fa94d"
-              ariaLabel="progress-bar-loading"
-              wrapperStyle={{}}
-              wrapperClass=""
-            />
-          </div>
+          <div className="d-flex justify-content-center align-items-center"><Spinner size={80} /></div>
         ) : (
           <div className="container mt-4">
+            {isHospital ? (
+              <>
+                <div className="mb-3">
+                  <h4 className="m-0">Welcome {user?.hospitalName || 'Hospital'}</h4>
+                  <div className="text-muted">{user?.address || '-'} · {user?.phone || user?.email || '-'}</div>
+                </div>
+                <div className="row g-3 mb-4">
+                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Blood Requests</div><div className="fs-4 fw-bold">{stats?.totalRequested || 0} ml</div></div></div></div>
+                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Requests Fulfilled</div><div className="fs-4 fw-bold">{stats?.fulfilledCount || 0}</div></div></div></div>
+                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Last Request Date</div><div className="fs-6 fw-bold">{stats?.lastRequest ? moment(stats.lastRequest).format('DD/MM/YYYY hh:mm A') : '-'}</div></div></div></div>
+                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Pending Requests</div><div className="fs-4 fw-bold">{stats?.pending || 0}</div></div></div></div>
+                </div>
+                <div className="row g-3 mb-4">
+                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Units Received</div><div className="fs-4 fw-bold">{stats?.totalReceived || 0} ml</div></div></div></div>
+                </div>
+
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <h5 className="m-0">Organisations</h5>
+                  <div className="d-flex align-items-center">
+                    <input className="form-control w-auto me-2" placeholder="Search organisations" value={browse.search} onChange={(e)=>setBrowse({...browse, search:e.target.value})} />
+                    <button className="btn btn-sm btn-outline-secondary" onClick={()=>{ loadHospitalDashboard(); setLastRefreshedAt(Date.now()); }}>Refresh</button>
+                  </div>
+                </div>
+                <table className="table">
+                  <thead>
+                    <tr className="table-active">
+                      <th>Organisation Name</th>
+                      <th>Address</th>
+                      <th>Contact</th>
+                      <th>Website</th>
+                      <th>Total Supplied</th>
+                      <th>Last Supply Date</th>
+                      <th>Pending Requests</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orgs.filter(o => {
+                      const q = (browse.search||'').toLowerCase();
+                      return !q || [o.organisationName,o.address,o.email].some(v=>String(v||'').toLowerCase().includes(q));
+                    }).map(o => {
+                      const orgId = o._id;
+                      const supplied = received.filter(i=> String(i.organisation)===String(orgId));
+                      const totalSupplied = supplied.reduce((s,i)=> s + (i.quantity||0), 0);
+                      const lastSupply = supplied.reduce((max,i)=> (!max || new Date(i.createdAt) > new Date(max)) ? i.createdAt : max, null);
+                      const pendingForOrg = requests.filter(r=> String(r.organisation?._id||r.organisation)===String(orgId) && r.status==='pending').length;
+                      return (
+                        <tr key={orgId}>
+                          <td>{o.organisationName || '-'}</td>
+                          <td>{o.address || '-'}</td>
+                          <td>{o.phone || o.email || '-'}</td>
+                          <td>{o.website ? <a href={o.website.startsWith('http')?o.website:`https://${o.website}`} target="_blank" rel="noreferrer">Website</a> : '-'}</td>
+                          <td>{totalSupplied} ml</td>
+                          <td>{lastSupply ? moment(lastSupply).format('DD/MM/YYYY hh:mm A') : '-'}</td>
+                          <td>{pendingForOrg}</td>
+                          <td>
+                            <button className="btn btn-sm btn-primary me-2" onClick={()=>setBrowse({ ...browse, open:true, list:[o], search:'REQUEST' })}>Send Request</button>
+                            <button className="btn btn-sm btn-outline-secondary me-2" onClick={()=>setBrowse({ ...browse, open:true, list:[o], search:'ORG_HISTORY' })}>View History</button>
+                            <a className="btn btn-sm btn-light" href={`mailto:${o.email}`}>Contact</a>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <>
             <div className="d-flex justify-content-between align-items-center mb-2">
               <h4 className="m-0">Hospitals</h4>
               <button className="btn btn-outline-primary btn-sm" onClick={async()=>{
@@ -81,7 +183,16 @@ const Hospital = () => {
                   <td>{record.lastDonationGroup || '-'}</td>
                   <td>{record.lastDonationDate ? moment(record.lastDonationDate).format("DD/MM/YYYY hh:mm A") : '-'}</td>
                   <td>
-                    <button className="btn btn-sm btn-success me-2" data-bs-toggle="modal" data-bs-target="#staticBackdrop" data-orgid="" onClick={()=>{ window.prefillHospitalEmail = record.email; }}>Donate</button>
+                    <button
+                      className="btn btn-sm btn-success me-2"
+                      data-bs-toggle="modal"
+                      data-bs-target="#staticBackdrop"
+                      data-orgid=""
+                      data-hospitalid={record.hospitalId}
+                      data-hospitalemail={record.email}
+                    >
+                      Donate
+                    </button>
                     <button className="btn btn-sm btn-outline-secondary" onClick={async()=>{
                       try{
                         const { data } = await API.get(`/inventory/hospital-donation-history?hospitalId=${record.hospitalId}`);
@@ -96,10 +207,12 @@ const Hospital = () => {
               ))}
             </tbody>
           </table>
+              </>
+            )}
         </div>
         )}
-        {/* Browse Modal */}
-        {browse.open && browse.search !== 'HISTORY' && (
+        {/* Organisation connect/history modals (organisation view) */}
+        {!isHospital && browse.open && browse.search !== 'HISTORY' && (
           <div className="modal fade show" style={{display:'block'}} tabIndex="-1">
             <div className="modal-dialog modal-lg">
               <div className="modal-content">
@@ -146,7 +259,7 @@ const Hospital = () => {
             </div>
           </div>
         )}
-        {browse.open && browse.search === 'HISTORY' && (
+        {!isHospital && browse.open && browse.search === 'HISTORY' && (
           <div className="modal fade show" style={{display:'block'}} tabIndex="-1">
             <div className="modal-dialog">
               <div className="modal-content">
@@ -178,7 +291,72 @@ const Hospital = () => {
             </div>
           </div>
         )}
-        <Modal />
+        {!isHospital && <Modal />}
+
+        {/* Hospital side: Request to organisation */}
+        {isHospital && browse.open && browse.search === 'REQUEST' && (
+          <div className="modal fade show" style={{display:'block'}} tabIndex="-1">
+            <div className="modal-dialog">
+              <div className="modal-content">
+                <div className="modal-header">
+                  <h5 className="modal-title">Request Blood</h5>
+                  <button type="button" className="btn-close" onClick={()=>setBrowse({ ...browse, open:false })}></button>
+                </div>
+                <div className="modal-body">
+                  <div className="mb-2">Organisation: <strong>{browse.list[0]?.organisationName || browse.list[0]?.email}</strong></div>
+                  <div className="row">
+                    <div className="col-6">
+                      <select className="form-select" id="reqGroup">
+                        <option value="">Select Blood Group</option>
+                        {['O+','O-','AB+','AB-','A+','A-','B+','B-'].map(g=> <option key={g} value={g}>{g}</option>)}
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <input className="form-control" id="reqQty" type="number" placeholder="Quantity (ml)" />
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button className="btn btn-secondary" onClick={()=>setBrowse({ ...browse, open:false })}>Close</button>
+                  <button className="btn btn-primary" onClick={async()=>{
+                    const bloodGroup = document.getElementById('reqGroup').value;
+                    const quantity = Number(document.getElementById('reqQty').value||0);
+                    if (!bloodGroup || !quantity) return alert('Please select group and quantity');
+                    try{
+                      const orgId = browse.list[0]?._id;
+                      const res = await API.post('/requests', { organisationId: orgId, bloodGroup, quantity });
+                      if (res?.data?.success) { alert('Request sent'); setBrowse({ ...browse, open:false }); loadHospitalDashboard(); }
+                    }catch(e){ console.log(e); alert('Failed to send request'); }
+                  }}>Send Request</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Hospital side: Organisation history (supply to this hospital) */}
+        {isHospital && browse.open && browse.search === 'ORG_HISTORY' && (
+          <div className="modal fade show" style={{display:'block'}} tabIndex="-1">
+            <div className="modal-dialog">
+              <div className="modal-content">
+                <div className="modal-header">
+                  <h5 className="modal-title">Organisation History</h5>
+                  <button type="button" className="btn-close" onClick={()=>setBrowse({ ...browse, open:false })}></button>
+                </div>
+                <div className="modal-body">
+                  <table className="table">
+                    <thead><tr className="table-active"><th>Blood Group</th><th>Qty</th><th>Date</th></tr></thead>
+                    <tbody>
+                      {received.filter(i=> String(i.organisation)===String(browse.list[0]?._id)).map(r => (
+                        <tr key={r._id}><td>{r.bloodGroup}</td><td>{r.quantity} ml</td><td>{moment(r.createdAt).format('DD/MM/YYYY hh:mm A')}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </Layout>
   )
 }

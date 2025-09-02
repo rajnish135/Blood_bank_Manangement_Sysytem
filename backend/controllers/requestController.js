@@ -1,6 +1,7 @@
 const requestModel = require("../models/requestModel");
 const userModel = require("../models/userModel");
 const inventoryModel = require("../models/inventoryModel");
+const mongoose = require('mongoose');
 
 // Hospital creates a request to an organisation
 const createRequest = async (req, res) => {
@@ -29,8 +30,16 @@ const createRequest = async (req, res) => {
 const listRequestsForHospital = async (req, res) => {
   try {
     const hospital = req.user.userId;
-    const requests = await requestModel.find({ hospital }).populate('organisation');
-    return res.status(200).send({ success: true, requests });
+    const requests = await requestModel.find({ hospital }).populate('organisation').sort({ createdAt: -1 });
+    // compute performance summary
+    const fulfilled = await requestModel.countDocuments({ hospital, status: 'fulfilled' });
+    const responseTimes = await requestModel.aggregate([
+      { $match: { hospital: new mongoose.Types.ObjectId(hospital), status: { $in: ['approved','rejected','fulfilled'] } } },
+      { $project: { ms: { $subtract: ['$updatedAt', '$createdAt'] } } },
+      { $group: { _id: null, avgMs: { $avg: '$ms' } } }
+    ]);
+    const avgResponseMs = responseTimes[0]?.avgMs || 0;
+    return res.status(200).send({ success: true, requests, summary: { totalFulfilled: fulfilled, avgResponseMs } });
   } catch (error) {
     console.log(error);
     return res.status(500).send({ success: false, message: 'Error', error });
@@ -101,12 +110,34 @@ const rejectRequest = async (req, res) => {
   }
 };
 
+// Hospital can mark fulfilled (after receiving units) or cancel
+const markFulfilledByHospital = async (req, res) => {
+  try {
+    const hospital = await userModel.findById(req.user.userId);
+    if (!hospital || hospital.role !== 'hospital') {
+      return res.status(403).send({ success: false, message: 'Only hospitals can mark fulfillment' });
+    }
+    const { id } = req.params;
+    const reqDoc = await requestModel.findById(id);
+    if (!reqDoc || String(reqDoc.hospital) !== String(hospital._id)) {
+      return res.status(404).send({ success: false, message: 'Request not found' });
+    }
+    reqDoc.status = 'fulfilled';
+    await reqDoc.save();
+    return res.status(200).send({ success: true, message: 'Request marked fulfilled', request: reqDoc });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).send({ success: false, message: 'Error updating request', error });
+  }
+};
+
 module.exports = {
   createRequest,
   listRequestsForHospital,
   listRequestsForOrganisation,
   approveRequest,
   rejectRequest,
+  markFulfilledByHospital,
 };
 
 

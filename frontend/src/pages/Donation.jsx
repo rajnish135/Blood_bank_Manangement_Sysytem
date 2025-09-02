@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import Layout from "../components/shared/Layout/Layout";
 import API from "../services/API";
 import { useSelector } from "react-redux";
-import { ProgressBar } from "react-loader-spinner";
+import Spinner from "../components/shared/Spinner";
 
 const Donation = () => {
   const { user } = useSelector((state) => state.auth);
@@ -36,17 +36,7 @@ const Donation = () => {
   return (
     <Layout>
         {temp ? (
-        <div className="d-flex justify-content-center align-items-center">
-          <ProgressBar
-            visible={true}
-            height="200"
-            width="200"
-            color="#4fa94d"
-            ariaLabel="progress-bar-loading"
-            wrapperStyle={{}}
-            wrapperClass=""
-          />
-        </div>
+        <div className="d-flex justify-content-center align-items-center"><Spinner size={80} /></div>
       ) : (
         <div className="container mt-4 border-primary">
         <table className="table">

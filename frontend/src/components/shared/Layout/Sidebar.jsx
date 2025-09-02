@@ -80,16 +80,7 @@ const Sidebar = () => {
             </>
           )}
 
-          {user?.role === "hospital" && (
-            <div
-              className={`menu-item ${
-                location.pathname === "/consumer" && "active"
-              }`}
-            >
-              <i className="fa-solid fa-users-between-lines"></i>
-              <Link to="/consumer">Consumer</Link>
-            </div>
-          )}
+          {/* Consumer page removed - hospital acts as consumer */}
           {user?.role === "donar" && (
             <div
               className={`menu-item ${

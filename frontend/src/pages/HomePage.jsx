@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { ProgressBar } from "react-loader-spinner";
+import Spinner from "../components/shared/Spinner";
 import Layout from "../components/shared/Layout/Layout";
 import Modal from "../components/shared/modal/Modal";
 import API from "../services/API";
@@ -70,15 +70,7 @@ const HomePage = () => {
       {error && <span>{alert(error)}</span>}
       {loading ? (
         <div className="d-flex justify-content-center align-items-center">
-          <ProgressBar
-            visible={true}
-            height="200"
-            width="200"
-            color="#4fa94d"
-            ariaLabel="progress-bar-loading"
-            wrapperStyle={{}}
-            wrapperClass=""
-          />
+          <Spinner size={80} />
         </div>
       ) : (
         <>

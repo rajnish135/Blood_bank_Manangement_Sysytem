@@ -14,6 +14,7 @@ const Modal = () => {
   const [email, setEmail] = useState(user?.email || "");
   const [orgs, setOrgs] = useState([]);
   const [selectedOrgId, setSelectedOrgId] = useState("");
+  const [selectedHospitalId, setSelectedHospitalId] = useState("");
   // donor profile fields
   const [fullName, setFullName] = useState(user?.name || user?.organisationName || user?.hospitalName || "");
   const [age, setAge] = useState(user?.age || "");
@@ -52,11 +53,11 @@ const Modal = () => {
       if (btn && btn.getAttribute) {
         const id = btn.getAttribute('data-orgid');
         if (id) setSelectedOrgId(id);
-        // hospital donation prefill (for organisation out flow)
-        const hospitalEmail = window.prefillHospitalEmail;
-        if (hospitalEmail && !isDonor) {
-          setEmail(hospitalEmail);
-          window.prefillHospitalEmail = undefined;
+        if (!isDonor) {
+          const hospitalEmail = btn.getAttribute('data-hospitalemail');
+          const hospitalId = btn.getAttribute('data-hospitalid');
+          if (hospitalEmail) setEmail(hospitalEmail);
+          if (hospitalId) setSelectedHospitalId(hospitalId);
           setInventoryType('out');
         }
       }
@@ -113,6 +114,9 @@ const Modal = () => {
         payload.organisation = user?._id;
       }
 
+      if (!isDonor && inventoryType === 'out' && selectedHospitalId) {
+        payload.hospitalId = selectedHospitalId;
+      }
       const { data } = await API.post("/inventory/create-inventory", payload);
       if (data?.success) {
         alert("New Record Created");

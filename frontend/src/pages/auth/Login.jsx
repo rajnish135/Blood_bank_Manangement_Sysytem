@@ -1,7 +1,7 @@
 import React from 'react'
 import Form from '../../components/shared/Form/Form'
 import { useSelector } from 'react-redux'
-import { DNA } from 'react-loader-spinner'
+import Spinner from '../../components/shared/Spinner'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 
@@ -45,12 +45,7 @@ const Login = () => {
                 <div className="d-flex align-items-center h-custom-2 px-5 ms-xl-4 mt-5 pt-5 pt-xl-0 mt-xl-n5">
                   {loading ? (
                     <div className="d-flex w-100 h-100 align-items-center justify-content-center">
-                      <DNA
-                        visible={true}
-                        height="400"
-                        width="400"
-                        ariaLabel="dna-loading"
-                      />
+                      <Spinner size={120} />
                     </div>
                   ) : (
                     <Form formTitle={"Log In"} submitBtn={"Login"} formType={'login'} />

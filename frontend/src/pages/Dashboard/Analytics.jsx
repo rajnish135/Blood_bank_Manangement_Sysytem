@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Header from "../../components/shared/Layout/Header";
+import Spinner from "../../components/shared/Spinner";
 import API from "../../services/API";
 import moment from "moment";
 
@@ -52,7 +53,7 @@ const Analytics = () => {
                 Total In : <b>{record.totalIn}</b> ml
               </p>
               <p className="card-text">
-                Total Out : <b>{record.totalIn}</b> ml
+                Total Out : <b>{record.totalOut}</b> ml
               </p>
             </div>
             <div className="card-footer card_footer text-light bg-dark text-center">

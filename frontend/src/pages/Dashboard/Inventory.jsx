@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Layout from '../../components/shared/Layout/Layout';
 import API from '../../services/API';
 import moment from 'moment';
-import { ProgressBar } from 'react-loader-spinner';
+import Spinner from '../../components/shared/Spinner';
 
 const Inventory = () => {
   const [rows, setRows] = useState([]);
@@ -23,9 +23,7 @@ const Inventory = () => {
   return (
     <Layout>
       {loading ? (
-        <div className="d-flex justify-content-center align-items-center">
-          <ProgressBar visible={true} height="200" width="200" color="#4fa94d" ariaLabel="progress-bar-loading" />
-        </div>
+        <div className="d-flex justify-content-center align-items-center"><Spinner size={80} /></div>
       ) : (
         <div className="container mt-4">
           <div className="d-flex justify-content-between align-items-center mb-2">

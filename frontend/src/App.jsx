@@ -13,7 +13,7 @@ import Donar from './pages/Dashboard/Donar';
 import Hospital from './pages/Dashboard/Hospital';
 import Inventory from './pages/Dashboard/Inventory';
 import OrganisationPage from './pages/Dashboard/OrganisationPage';
-import Consumer from './pages/Dashboard/Consumer';
+// removed Consumer page per requirements
 import Donation from './pages/Donation';
 import Analytics from './pages/Dashboard/Analytics';
 import DonarList from './pages/admin/DonarList';
@@ -138,11 +138,7 @@ function App() {
             </ProtectedRoute>
         } />
 
-        <Route path="/consumer" element={
-            <ProtectedRoute>
-              <Consumer/>
-            </ProtectedRoute>
-        } />
+        {false && <Route path="/consumer" element={<div/>} />} 
 
         <Route path="/donation" element={
             <ProtectedRoute>
