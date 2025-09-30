@@ -12,11 +12,13 @@ const ProtectedRoute = ({ children, roles }) => {
   // get current user
   const getUser = async () => {
     try {
-      const { data } = await API.get('auth/current-user')
-      if (data?.success) {
+      const { data } = await API.get('/api/auth/current-user')
+      
+      if (data?.success) 
         dispatch(getCurrentUser(data))
-      }
-    } catch (error) {
+      
+    } 
+    catch (error) {
       localStorage.clear()
       console.log(error)
     }
@@ -28,7 +30,8 @@ const ProtectedRoute = ({ children, roles }) => {
     }
   }, [user])
 
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem('token');
+
   if (!token) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
@@ -45,10 +48,9 @@ const ProtectedRoute = ({ children, roles }) => {
   }
 
   // check role
-  if (roles && user && !roles.includes(user.role)) {
+  if (roles && user && !roles.includes(user.role)) 
     return <Navigate to="/" replace />
-  }
-
+  
   return children
 }
 

@@ -1,43 +1,232 @@
-.sidebar{
-    height: 100vh !important;
-    border-radius: 0px 10px 10px 0px;
-    background-color: rgb(134, 15, 15);
-    box-shadow: 0 0 2px rgb(255, 0, 0);
-    color: white;
+/* ===== Sidebar ===== */
+.sidebar {
+  height: 100vh !important;
+  border-radius: 0px 10px 10px 0px;
+  background: linear-gradient(180deg, #8B0000, #B71C1C);
+  color: white;
+  position: fixed;
+  left: -240px;
+  top: 0;
+  width: 240px;
+  z-index: 1000;
+  transition: left 0.3s ease;
+  overflow-y: auto;
 }
 
-.menu{
-    padding-top: 100px;
+.sidebar.open {
+  left: 0;
 }
 
-.menu-item{
-    padding-top:20px ;
+.menu {
+  padding-top: 70px;
 }
 
-.menu-item a{
-    color: white;
-    text-decoration: none;
-    font-size: 1.2rem;
+.menu-item {
+  padding: 14px 18px;
+  transition: all 0.3s ease;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.menu-item i{
-    font-size: 1.2rem;
-    margin: 0 15px;
-    color: white;
+.menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.15);
 }
 
-.active{
-    background-color: white;
-    padding: 10px;
-    margin-top: 25px;
-    box-shadow: 0 0 7px rgb(255, 0, 0);
-    border-radius: 0px 10px 10px 0px;
+.menu-item a {
+  color: white;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
 }
 
-.active a{
-    color: rgb(134, 15, 15);
+.menu-item i {
+  margin-right: 12px;
+  width: 20px;
+  text-align: center;
 }
 
-.active i{
-    color: rgb(134, 15, 15);
+.active {
+  background-color: #fff;
+}
+
+.active a,
+.active i {
+  color: #B71C1C;
+}
+
+/* ===== Overlay for mobile ===== */
+.overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 999;
+}
+
+.overlay.show {
+  display: block;
+}
+
+/* ===== Navbar ===== */
+.navbar {
+  background: linear-gradient(135deg, #8B0000, #B71C1C);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+}
+
+.navbar-brand {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: white !important;
+}
+
+.gold {
+  color: gold;
+}
+
+.nav-link {
+  color: white !important;
+}
+
+.nav-link:hover {
+  color: #ffeb99 !important;
+}
+
+/* ===== Mobile Toggle ===== */
+.mobile-menu-toggle {
+  display: none;
+  background: transparent;
+  border: none;
+  font-size: 1.6rem;
+  color: white;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.mobile-menu-toggle:hover {
+  color: gold;
+}
+
+/* ===== Responsive container ===== */
+.responsive-container {
+  transition: padding-left 0.3s ease;
+}
+
+.modal {
+  margin-top: 100px;
+  z-index: 1200;
+}
+
+.modal-dialog {
+  margin: auto;
+}
+
+/* ===== Login banner (right column) ===== */
+.login-banner {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.login-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ===== Login form column (left) ===== */
+.login-form-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start; /* left aligned on large screens */
+}
+
+.login-form-col .px-3,
+.login-form-col .px-md-5 {
+  width: 100%;
+  max-width: 720px;
+}
+
+/* ===== Responsive Fix: screens <= 1015px ===== */
+@media (max-width: 1140px) {
+  /* Hide banner completely */
+  .login-banner {
+    display: none !important;
+  }
+
+  /* Expand form column full width and center */
+  .login-form-col {
+    width: 100% !important;
+    min-height: 100vh;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  /* Inner wrapper: centered block, left aligned form fields */
+  .login-form-col .px-3,
+  .login-form-col .px-md-5 {
+    max-width: 480px;
+    width: calc(100% - 40px);
+    margin: 0 auto;
+    text-align: left;
+  }
+
+  /* Center title/header */
+  .login-form-col .text-center.mb-4 {
+    text-align: center;
+    width: 100%;
+  }
+}
+
+/* ===== Sidebar adjustments ===== */
+@media (min-width: 768px) {
+  .sidebar {
+    left: 0;
+    width: 220px;
+    position: fixed;
+    top: 0;
+  }
+  .responsive-container {
+    padding-left: 220px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-menu-toggle {
+    display: block;
+  }
+  .responsive-container {
+    padding-left: 0;
+  }
+}
+
+/* ===== Extra small (≤ 515px) ===== */
+@media (max-width: 515px) {
+  .sidebar {
+    width: 30%;
+    left: -30%;
+  }
+
+  .sidebar.open {
+    left: 0;
+  }
+
+  .responsive-container {
+    padding-left: 0;
+  }
+
+  /* Fix table overflow on very small screens */
+  table {
+    width: 100%;
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }

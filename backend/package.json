@@ -8,11 +8,9 @@
     "server": "nodemon server.js",
     "client": "npm start --prefix ./client",
     "client-install": "npm i --prefix ./client",
-  "start": "node server.js",
-  "dev": "nodemon server.js"
-}
-
-  ,
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -26,7 +24,8 @@
     "jsonwebtoken": "^9.0.2",
     "moment": "^2.29.4",
     "mongoose": "^8.18.0",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "nodemailer": "^7.0.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

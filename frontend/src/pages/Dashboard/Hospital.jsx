@@ -14,10 +14,11 @@ const Hospital = () => {
     const [data, setData] = useState([]);
     const [temp,setTemp] = useState(false);
     const [browse, setBrowse] = useState({ open: false, list: [], search: '' });
+  const [browseSearch, setBrowseSearch] = useState('');
 
     const loadOrgPerspective = async () => {
       try {
-        const { data } = await API.get("/inventory/hospital-stats");
+        const { data } = await API.get("/api/inventory/hospital-stats");
         if (data?.success) setData(data?.rows);
       } catch (error) {
         console.log(error);
@@ -34,14 +35,17 @@ const Hospital = () => {
 
     const loadHospitalDashboard = async () => {
       try {
-        const [reqRes, invRes, orgRes] = await Promise.all([
-          API.get('/requests/hospital'),
-          API.post('/inventory/get-inventory-hospital', { filters: { inventoryType: 'out', hospital: user?._id } }),
-          API.get('/inventory/get-organisation-for-hospital'),
+        const [reqRes, invRes, orgRes, allOrgsRes] = await Promise.all([
+          API.get('/api/requests/hospital'),
+          API.post('/api/inventory/get-inventory-hospital', { filters: { inventoryType: 'out', hospital: user?._id } }),
+          API.get('/api/inventory/get-organisation-for-hospital'),
+          API.get('/api/inventory/all-organisations'),
         ]);
         if (reqRes?.data?.success) setRequests(reqRes.data.requests || []);
         if (invRes?.data?.success) setReceived(invRes.data.inventory || []);
         if (orgRes?.data?.success) setOrgs(orgRes.data.organisations || []);
+        // Store all organisations for browsing
+        if (allOrgsRes?.data?.success) setBrowse({ ...browse, allOrganisations: allOrgsRes.data.organisations || [] });
       } catch (e) {
         console.log(e);
       } finally {
@@ -75,74 +79,166 @@ const Hospital = () => {
     return (
       <Layout>
           {temp ? (
-          <div className="d-flex justify-content-center align-items-center"><Spinner size={80} /></div>
+          <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '50vh' }}>
+            <Spinner size={80} />
+          </div>
         ) : (
-          <div className="container mt-4">
+          <div className="container-fluid mt-3 p-responsive">
             {isHospital ? (
               <>
-                <div className="mb-3">
-                  <h4 className="m-0">Welcome {user?.hospitalName || 'Hospital'}</h4>
-                  <div className="text-muted">{user?.address || '-'} · {user?.phone || user?.email || '-'}</div>
+                <div className="mb-4">
+                  <h4 className="m-0 text-responsive">Welcome {user?.hospitalName || 'Hospital'}</h4>
+                  <div className="text-muted text-responsive">{user?.address || '-'} · {user?.phone || user?.email || '-'}</div>
                 </div>
                 <div className="row g-3 mb-4">
-                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Blood Requests</div><div className="fs-4 fw-bold">{stats?.totalRequested || 0} ml</div></div></div></div>
-                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Requests Fulfilled</div><div className="fs-4 fw-bold">{stats?.fulfilledCount || 0}</div></div></div></div>
-                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Last Request Date</div><div className="fs-6 fw-bold">{stats?.lastRequest ? moment(stats.lastRequest).format('DD/MM/YYYY hh:mm A') : '-'}</div></div></div></div>
-                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Pending Requests</div><div className="fs-4 fw-bold">{stats?.pending || 0}</div></div></div></div>
-                </div>
-                <div className="row g-3 mb-4">
-                  <div className="col-md-3"><div className="card h-100"><div className="card-body"><div className="text-muted">Total Units Received</div><div className="fs-4 fw-bold">{stats?.totalReceived || 0} ml</div></div></div></div>
-                </div>
-
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <h5 className="m-0">Organisations</h5>
-                  <div className="d-flex align-items-center">
-                    <input className="form-control w-auto me-2" placeholder="Search organisations" value={browse.search} onChange={(e)=>setBrowse({...browse, search:e.target.value})} />
-                    <button className="btn btn-sm btn-outline-secondary" onClick={()=>{ loadHospitalDashboard(); setLastRefreshedAt(Date.now()); }}>Refresh</button>
+                  <div className="col-6 col-md-3">
+                    <div className="card h-100 stats-card">
+                      <div className="card-body text-center">
+                        <div className="text-muted small">Total Blood Requests</div>
+                        <div className="stats-number">{stats?.totalRequested || 0} ml</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-6 col-md-3">
+                    <div className="card h-100 stats-card">
+                      <div className="card-body text-center">
+                        <div className="text-muted small">Requests Fulfilled</div>
+                        <div className="stats-number">{stats?.fulfilledCount || 0}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-6 col-md-3">
+                    <div className="card h-100 stats-card">
+                      <div className="card-body text-center">
+                        <div className="text-muted small">Last Request</div>
+                        <div className="stats-number small">{stats?.lastRequest ? moment(stats.lastRequest).format('DD/MM/YY') : '-'}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-6 col-md-3">
+                    <div className="card h-100 stats-card">
+                      <div className="card-body text-center">
+                        <div className="text-muted small">Pending</div>
+                        <div className="stats-number">{stats?.pending || 0}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <table className="table">
-                  <thead>
-                    <tr className="table-active">
-                      <th>Organisation Name</th>
-                      <th>Address</th>
-                      <th>Contact</th>
-                      <th>Website</th>
-                      <th>Total Supplied</th>
-                      <th>Last Supply Date</th>
-                      <th>Pending Requests</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orgs.filter(o => {
-                      const q = (browse.search||'').toLowerCase();
-                      return !q || [o.organisationName,o.address,o.email].some(v=>String(v||'').toLowerCase().includes(q));
-                    }).map(o => {
-                      const orgId = o._id;
-                      const supplied = received.filter(i=> String(i.organisation)===String(orgId));
-                      const totalSupplied = supplied.reduce((s,i)=> s + (i.quantity||0), 0);
-                      const lastSupply = supplied.reduce((max,i)=> (!max || new Date(i.createdAt) > new Date(max)) ? i.createdAt : max, null);
-                      const pendingForOrg = requests.filter(r=> String(r.organisation?._id||r.organisation)===String(orgId) && r.status==='pending').length;
+                <div className="row g-3 mb-4">
+                  <div className="col-12 col-md-3">
+                    <div className="card h-100 stats-card">
+                      <div className="card-body text-center">
+                        <div className="text-muted small">Total Units Received</div>
+                        <div className="stats-number">{stats?.totalReceived || 0} ml</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Blood Stock by Blood Group */}
+                <div className="mb-4">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h5 className="m-0">Current Blood Stock</h5>
+                    <small className="text-muted">Last updated: {moment(lastRefreshedAt).format('DD/MM/YYYY hh:mm A')}</small>
+                  </div>
+                  <div className="row g-3">
+                    {['O+','O-','AB+','AB-','A+','A-','B+','B-'].map(bloodGroup => {
+                      const stock = received.reduce((total, item) => {
+                        return item.bloodGroup === bloodGroup ? total + (item.quantity || 0) : total;
+                      }, 0);
                       return (
-                        <tr key={orgId}>
-                          <td>{o.organisationName || '-'}</td>
-                          <td>{o.address || '-'}</td>
-                          <td>{o.phone || o.email || '-'}</td>
-                          <td>{o.website ? <a href={o.website.startsWith('http')?o.website:`https://${o.website}`} target="_blank" rel="noreferrer">Website</a> : '-'}</td>
-                          <td>{totalSupplied} ml</td>
-                          <td>{lastSupply ? moment(lastSupply).format('DD/MM/YYYY hh:mm A') : '-'}</td>
-                          <td>{pendingForOrg}</td>
-                          <td>
-                            <button className="btn btn-sm btn-primary me-2" onClick={()=>setBrowse({ ...browse, open:true, list:[o], search:'REQUEST' })}>Send Request</button>
-                            <button className="btn btn-sm btn-outline-secondary me-2" onClick={()=>setBrowse({ ...browse, open:true, list:[o], search:'ORG_HISTORY' })}>View History</button>
-                            <a className="btn btn-sm btn-light" href={`mailto:${o.email}`}>Contact</a>
-                          </td>
-                        </tr>
+                        <div key={bloodGroup} className="col-md-3">
+                          <div className="card h-100">
+                            <div className="card-body text-center">
+                              <div className="text-muted">Blood Group</div>
+                              <div className="fs-4 fw-bold text-primary">{bloodGroup}</div>
+                              <div className="text-muted">Available Stock</div>
+                              <div className="fs-5 fw-bold">{stock} ml</div>
+                            </div>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                </div>
+
+                {/* Recent Requests Status */}
+                <div className="mb-4">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h5 className="m-0">Recent Requests Status</h5>
+                    <small className="text-muted">Last updated: {moment(lastRefreshedAt).format('DD/MM/YYYY hh:mm A')}</small>
+                  </div>
+                  {requests.length === 0 ? (
+                    <div className="alert alert-info text-center">
+                      <i className="fas fa-info-circle me-2"></i>
+                      No requests sent yet
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-hover">
+                        <thead className="table-dark">
+                          <tr>
+                            <th className="text-nowrap">Organisation</th>
+                            <th className="text-nowrap">Blood Group</th>
+                            <th className="text-nowrap">Quantity</th>
+                            <th className="text-nowrap">Request Date</th>
+                            <th className="text-nowrap">Status</th>
+                            <th className="text-nowrap">Response Time</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {requests.slice(0, 3).map((request) => (
+                            <tr key={request._id}>
+                              <td>{request.organisation?.organisationName || request.organisation?.email}</td>
+                              <td><span className="badge bg-primary">{request.bloodGroup}</span></td>
+                              <td>{request.quantity} ml</td>
+                              <td>{moment(request.createdAt).format('DD/MM/YYYY hh:mm A')}</td>
+                              <td>
+                                <span className={`badge ${
+                                  request.status === 'pending' ? 'bg-warning' :
+                                  request.status === 'approved' ? 'bg-success' :
+                                  request.status === 'rejected' ? 'bg-danger' :
+                                  'bg-info'
+                                }`}>
+                                  {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                </span>
+                              </td>
+                              <td>
+                                {request.status !== 'pending' ? 
+                                  moment(request.updatedAt).from(request.createdAt) : 
+                                  <span className="text-muted">Waiting...</span>
+                                }
+                                {request.status === 'approved' && (
+                                  <div className="mt-1">
+                                    <button 
+                                      className="btn btn-sm btn-success" 
+                                      onClick={async () => {
+                                        try {
+                                          const res = await API.post(`/api/requests/${request._id}/fulfilled`);
+                                          if (res?.data?.success) {
+                                            alert('Request marked as fulfilled!');
+                                            loadHospitalDashboard(); // Refresh data
+                                          }
+                                        } catch (e) {
+                                          console.log(e);
+                                          alert('Failed to mark as fulfilled');
+                                        }
+                                      }}
+                                    >
+                                      Mark as Received
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+
               </>
             ) : (
               <>
@@ -150,7 +246,7 @@ const Hospital = () => {
               <h4 className="m-0">Hospitals</h4>
               <button className="btn btn-outline-primary btn-sm" onClick={async()=>{
                 try{
-                  const { data } = await API.get('/inventory/all-hospitals');
+                  const { data } = await API.get('/api/inventory/all-hospitals');
                   if (data?.success) setBrowse({ open: true, list: data.hospitals || [], search: '' });
                 }catch(e){ console.log(e); }
               }}>Browse All Hospitals</button>
@@ -195,7 +291,7 @@ const Hospital = () => {
                     </button>
                     <button className="btn btn-sm btn-outline-secondary" onClick={async()=>{
                       try{
-                        const { data } = await API.get(`/inventory/hospital-donation-history?hospitalId=${record.hospitalId}`);
+                        const { data } = await API.get(`/api/inventory/hospital-donation-history?hospitalId=${record.hospitalId}`);
                         if (data?.success) {
                           window.hospitalHistory = data.records;
                           setBrowse({ open: true, list: [], search: 'HISTORY' });
@@ -242,12 +338,20 @@ const Hospital = () => {
                           <td>
                             <button className="btn btn-sm btn-primary" onClick={async()=>{
                               try{
-                                const res = await API.post('/inventory/connect-hospital', { hospitalId: h._id });
+                                const res = await API.post('/api/inventory/connect-hospital', { hospitalId: h._id });
                                 if (res?.data?.success) {
                                   setBrowse({...browse, open:false});
-                                  setTemp(true); getDonars();
+                                  setTemp(true); 
+                                  loadOrgPerspective(); // Reload the organisation perspective data
+                                  alert('Hospital connected successfully!');
+                                } else {
+                                  alert(res?.data?.message || 'Failed to connect to hospital');
                                 }
-                              }catch(e){ console.log(e); }
+                              }catch(e){ 
+                                console.log('Error connecting hospital:', e);
+                                const errorMessage = e?.response?.data?.message || e?.message || 'Failed to connect to hospital';
+                                alert(errorMessage);
+                              }
                             }}>Connect</button>
                           </td>
                         </tr>
@@ -324,8 +428,16 @@ const Hospital = () => {
                     if (!bloodGroup || !quantity) return alert('Please select group and quantity');
                     try{
                       const orgId = browse.list[0]?._id;
-                      const res = await API.post('/requests', { organisationId: orgId, bloodGroup, quantity });
-                      if (res?.data?.success) { alert('Request sent'); setBrowse({ ...browse, open:false }); loadHospitalDashboard(); }
+                      const res = await API.post('/api/requests', { organisationId: orgId, bloodGroup, quantity });
+                      if (res?.data?.success) { 
+                        if (res?.data?.autoRejected) {
+                          alert('Request rejected: No stock available.');
+                        } else {
+                          alert('Request sent successfully!');
+                        }
+                        setBrowse({ ...browse, open:false }); 
+                        loadHospitalDashboard(); 
+                      }
                     }catch(e){ console.log(e); alert('Failed to send request'); }
                   }}>Send Request</button>
                 </div>
@@ -352,6 +464,96 @@ const Hospital = () => {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Browse All Organisations Modal */}
+        {isHospital && browse.open && browse.search === 'BROWSE_ALL' && (
+          <div className="modal fade show" style={{display:'block'}} tabIndex="-1">
+            <div className="modal-dialog modal-xl">
+              <div className="modal-content">
+                <div className="modal-header">
+                  <h5 className="modal-title">Browse All Organisations</h5>
+                  <button type="button" className="btn-close" onClick={()=>{setBrowse({ ...browse, open: false }); setBrowseSearch('');}}></button>
+                </div>
+                <div className="modal-body">
+                  <div className="mb-3">
+                    <input 
+                      className="form-control" 
+                      placeholder="Search by organisation name, address, or email" 
+                      value={browseSearch} 
+                      onChange={(e)=>setBrowseSearch(e.target.value)} 
+                    />
+                  </div>
+                  <div className="table-responsive">
+                    <table className="table">
+                      <thead>
+                        <tr className="table-active">
+                          <th>Organisation Name</th>
+                          <th>Address</th>
+                          <th>Contact</th>
+                          <th>Available Blood Types</th>
+                          <th>Website</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(browse.allOrganisations || []).filter(org => {
+                          const q = browseSearch.toLowerCase();
+                          return !q || [org.organisationName, org.address, org.email].some(v=>String(v||'').toLowerCase().includes(q));
+                        }).map(org => (
+                          <tr key={org._id}>
+                            <td><strong>{org.organisationName || org.email}</strong></td>
+                            <td>{org.address || '-'}</td>
+                            <td>{org.phone || org.email || '-'}</td>
+                            <td>
+                              <div className="d-flex flex-wrap gap-1">
+                                {Object.entries(org.availability || {}).map(([bloodType, quantity]) => (
+                                  <span key={bloodType} className="badge bg-success">
+                                    {bloodType}: {quantity} ml
+                                  </span>
+                                ))}
+                                {(!org.availability || Object.keys(org.availability).length === 0) && (
+                                  <span className="text-muted">No data available</span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              {org.website ? (
+                                <a href={org.website.startsWith('http') ? org.website : `https://${org.website}`} 
+                                   target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">
+                                  Website
+                                </a>
+                              ) : '-'}
+                            </td>
+                            <td>
+                              <button 
+                                className="btn btn-sm btn-primary me-2" 
+                                onClick={() => {
+                                  setBrowse({ ...browse, open: false });
+                                  setBrowse({ ...browse, open: true, list: [org], search: 'REQUEST' });
+                                }}
+                              >
+                                Send Request
+                              </button>
+                              <a 
+                                className="btn btn-sm btn-outline-secondary" 
+                                href={`mailto:${org.email}`}
+                              >
+                                Contact
+                              </a>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button className="btn btn-secondary" onClick={()=>{setBrowse({ ...browse, open: false }); setBrowseSearch('');}}>Close</button>
                 </div>
               </div>
             </div>

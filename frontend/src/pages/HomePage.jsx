@@ -9,6 +9,7 @@ import moment from 'moment'
 
 const HomePage = () => {
   const [data,setData] = useState([]);
+  const [emergencyRequests, setEmergencyRequests] = useState([]);
   const { loading, error, user } = useSelector((state) => state.auth);
   const navigate = useNavigate();
 
@@ -19,8 +20,8 @@ const HomePage = () => {
         case "admin":
           navigate("/admin");
           break;
-        case "donar":
-          navigate("/donar");
+        case "donor":
+          navigate("/donor");
           break;
         case "hospital":
           navigate("/hospital");
@@ -36,9 +37,20 @@ const HomePage = () => {
 
   const getBloodRecords = async () => {
     try {
-      const { data } = await API.get('/inventory/get-inventory');
+      const { data } = await API.get('/api/inventory/get-inventory');
       if (data?.success) {
         setData(data?.inventory);
+      }
+    } catch (error) {
+      console.log(error)
+    }
+  }
+
+  const getEmergencyRequests = async () => {
+    try {
+      const { data } = await API.get('/api/emergency/donor');
+      if (data?.success) {
+        setEmergencyRequests(data?.emergencyRequests);
       }
     } catch (error) {
       console.log(error)
@@ -48,17 +60,77 @@ const HomePage = () => {
   useEffect(() => {
     if (user?.role === 'organisation') {
       getBloodRecords();
+            } else if (user?.role === 'donor') {
+      getEmergencyRequests();
     }
   }, [user])
 
-  // Org only view
+  // Donor view - show emergency requests
+          if (user?.role === 'donor') {
+      return (
+    <Layout>
+      {error && <span>{alert(error)}</span>}
+      {loading ? (
+        <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '50vh' }}>
+          <Spinner size={80} />
+        </div>
+      ) : (
+        <div className="container-fluid mt-3 p-responsive">
+            <h4 className="mb-4 text-responsive">🚨 Emergency Blood Requests</h4>
+            {emergencyRequests.length === 0 ? (
+              <div className="alert alert-info text-center">
+                <i className="fas fa-info-circle fa-2x mb-3"></i>
+                <h5>No emergency requests at the moment</h5>
+                <p>Your blood group ({user?.bloodGroup}) is not currently needed for any emergency requests.</p>
+              </div>
+            ) : (
+              <div className="row g-3">
+                {emergencyRequests.map((request) => (
+                  <div key={request._id} className="col-12 col-md-6 col-lg-4">
+                    <div className={`card emergency-card ${request.urgency}`}>
+                      <div className={`card-header ${request.urgency === 'critical' ? 'bg-danger text-white' : request.urgency === 'emergency' ? 'bg-warning text-dark' : 'bg-primary text-white'}`}>
+                        <h5 className="mb-0">
+                          {request.urgency === 'critical' ? '🔴 CRITICAL' : request.urgency === 'emergency' ? '🟡 EMERGENCY' : '🔵 HIGH PRIORITY'}
+                        </h5>
+                      </div>
+                      <div className="card-body">
+                        <h6 className="card-title">Blood Group: {request.bloodGroup}</h6>
+                        <p className="card-text">
+                          <strong>Quantity Needed:</strong> {request.quantity} ml<br/>
+                          <strong>Location:</strong> {request.location}, {request.city}<br/>
+                          <strong>Reason:</strong> {request.reason}<br/>
+                          <strong>Contact Person:</strong> {request.contactPerson}<br/>
+                          <strong>Phone:</strong> {request.contactPhone}<br/>
+                          <strong>Organisation:</strong> {request.organisation?.organisationName}
+                        </p>
+                        <div className="d-flex justify-content-between align-items-center">
+                          <small className="text-muted">
+                            Posted: {moment(request.createdAt).format('DD/MM/YYYY hh:mm A')}
+                          </small>
+                          <a href={`tel:${request.contactPhone}`} className="btn btn-success btn-sm">
+                            📞 Call Now
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Layout>
+    );
+  }
+
+  // Other roles (admin, hospital) - redirect to their dashboards
   if (user?.role !== 'organisation') {
     return (
       <Layout>
         {error && <span>{alert(error)}</span>}
         {loading && (
           <div className="d-flex justify-content-center align-items-center">
-            <ProgressBar visible={true} height="200" width="200" color="#4fa94d" ariaLabel="progress-bar-loading" />
+            <Spinner size={80} />
           </div>
         )}
       </Layout>
@@ -92,7 +164,7 @@ const HomePage = () => {
                 <label className="form-check-label me-2">Show only low stock</label>
                 <input type="checkbox" className="form-check-input" onChange={async (e)=>{
                   try {
-                    const { data } = await API.get(`/inventory/stock-summary?lowOnly=${e.target.checked}`);
+                    const { data } = await API.get(`/api/inventory/stock-summary?lowOnly=${e.target.checked}`);
                     if (data?.success) {
                       setData([]);
                       setInventoryData([]);
@@ -103,17 +175,18 @@ const HomePage = () => {
                 }} />
               </div>
             </div>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Blood Group</th>
-                  <th scope="col">InventoryType</th>
-                  <th scope="col">Quantity</th>
-                  <th scope="col">Donor/Hospital Email</th>
-                  <th scope="col">Time Date</th>
-                </tr>
-              </thead>
-              <tbody>
+            <div className="table-responsive">
+              <table className="table table-hover">
+                <thead className="table-dark">
+                  <tr>
+                    <th scope="col" className="text-nowrap">Blood Group</th>
+                    <th scope="col" className="text-nowrap">InventoryType</th>
+                    <th scope="col" className="text-nowrap">Quantity</th>
+                    <th scope="col" className="text-nowrap">Donor/Hospital Email</th>
+                    <th scope="col" className="text-nowrap">Time Date</th>
+                  </tr>
+                </thead>
+                <tbody>
                 {(window.stockSummaryRows || data)?.map((record) => (
                   <tr
                     className={
@@ -128,8 +201,9 @@ const HomePage = () => {
                     <td>{record.createdAt ? moment(record.createdAt).format("DD/MM/YYYY hh:mm A") : (record.lastUpdated ? moment(record.lastUpdated).format("DD/MM/YYYY hh:mm A") : '-')}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <Modal />

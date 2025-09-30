@@ -6,16 +6,18 @@ import { handleLogin, handleRegister } from "../../../services/authService";
 const Form = ({ formType, submitBtn, formTitle }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("donar");
+  const [role, setRole] = useState("donor");
   const [name, setName] = useState("");
   const [organisationName, setOrganisationName] = useState("");
   const [hospitalName, setHospitalName] = useState("");
   const [website, setWebsite] = useState("");
   const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [phone, setPhone] = useState("");
-  const [age, setAge] = useState("");
+  const [age, setAge] = useState();
   const [gender, setGender] = useState("");
-  const [weight, setWeight] = useState("");
+  const [weight, setWeight] = useState();
+  const [bloodGroup, setBloodGroup] = useState("");
 
   return (
     <div>
@@ -24,6 +26,7 @@ const Form = ({ formType, submitBtn, formTitle }) => {
         onSubmit={(e) => {
           if (formType === "login")
             return handleLogin(e, email, password, role);
+          
           else if (formType === "register")
             return handleRegister(
               e,
@@ -35,10 +38,12 @@ const Form = ({ formType, submitBtn, formTitle }) => {
               hospitalName,
               website,
               address,
+              city,
               phone,
               age,
               gender,
-              weight
+              weight,
+              bloodGroup
             );
         }}
       >
@@ -52,28 +57,16 @@ const Form = ({ formType, submitBtn, formTitle }) => {
               type="radio"
               className="form-check-input"
               name="role"
-              id="donarRadio"
-              value={"donar"}
+              id="donorRadio"
+              value={"donor"}
               onChange={(e) => setRole(e.target.value)}
               defaultChecked
             />
-            <label htmlFor="donarRadio" className="form-check-label">
-              Donar
+            <label htmlFor="donorRadio" className="form-check-label">
+              Donor
             </label>
           </div>
-          <div className="form-check ms-2">
-            <input
-              type="radio"
-              className="form-check-input"
-              name="role"
-              id="adminRadio"
-              value={"admin"}
-              onChange={(e) => setRole(e.target.value)}
-            />
-            <label htmlFor="adminRadio" className="form-check-label">
-              Admin
-            </label>
-          </div>
+
           <div className="form-check ms-2">
             <input
               type="radio"
@@ -100,6 +93,23 @@ const Form = ({ formType, submitBtn, formTitle }) => {
               Organisation
             </label>
           </div>
+          
+          {/* Admin role only available for login */}
+          {formType === "login" && (
+            <div className="form-check ms-2">
+              <input
+                type="radio"
+                className="form-check-input"
+                name="role"
+                id="adminRadio"
+                value={"admin"}
+                onChange={(e) => setRole(e.target.value)}
+              />
+              <label htmlFor="adminRadio" className="form-check-label">
+                Admin
+              </label>
+            </div>
+          )}
         </div>
 
         {(() => {
@@ -123,12 +133,17 @@ const Form = ({ formType, submitBtn, formTitle }) => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
+                  <div className="text-end mb-3">
+                    <Link to="/forgot-password" className="text-decoration-none">
+                      Forgot Password?
+                    </Link>
+                  </div>
                 </>
               );
             case "register":
               return (
                 <>
-                  {(role === "donar" || role === "admin") && (
+                  {role === "donor" && (
                     <InputType
                       labelText={"Name"}
                       lableForm={"forName"}
@@ -193,6 +208,14 @@ const Form = ({ formType, submitBtn, formTitle }) => {
                     onChange={(e) => setAddress(e.target.value)}
                   />
                   <InputType
+                    labelText={"City"}
+                    lableForm={"forCity"}
+                    inputType={"text"}
+                    name={"city"}
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                  />
+                  <InputType
                     labelText={"Phone No."}
                     lableForm={"forPhone"}
                     inputType={"text"}
@@ -200,15 +223,15 @@ const Form = ({ formType, submitBtn, formTitle }) => {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                   />
-                  {role === "donar" && (
+                  {role === "donor" && (
                     <>
-                      <div className="d-flex gap-2">
+                      <div className="d-flex gap-2 mb-3">
                         <div className="flex-fill">
                           <InputType labelText={"Age"} lableForm={"forAge"} inputType={"number"} name={"age"} value={age} onChange={(e)=>setAge(e.target.value)} />
                         </div>
                         <div className="flex-fill">
                           <label className="form-label">Gender</label>
-                          <select className="form-select mb-3" value={gender} onChange={(e)=>setGender(e.target.value)}>
+                          <select className="form-select" value={gender} onChange={(e)=>setGender(e.target.value)}>
                             <option value="">Select</option>
                             <option value="male">Male</option>
                             <option value="female">Female</option>
@@ -218,6 +241,20 @@ const Form = ({ formType, submitBtn, formTitle }) => {
                         <div className="flex-fill">
                           <InputType labelText={"Weight (kg)"} lableForm={"forWeight"} inputType={"number"} name={"weight"} value={weight} onChange={(e)=>setWeight(e.target.value)} />
                         </div>
+                      </div>
+                      <div className="mb-3">
+                        <label className="form-label">Blood Group *</label>
+                        <select className="form-select" value={bloodGroup} onChange={(e)=>setBloodGroup(e.target.value)} required>
+                          <option value="">Select Blood Group</option>
+                          <option value="A+">A+</option>
+                          <option value="A-">A-</option>
+                          <option value="B+">B+</option>
+                          <option value="B-">B-</option>
+                          <option value="AB+">AB+</option>
+                          <option value="AB-">AB-</option>
+                          <option value="O+">O+</option>
+                          <option value="O-">O-</option>
+                        </select>
                       </div>
                     </>
                   )}

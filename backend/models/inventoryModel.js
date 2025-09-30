@@ -15,6 +15,7 @@ const inventorySchema = new mongoose.Schema(
     quantity: {
       type: Number,
       required: [true, "blood quantity is required"],
+      min: [0, "Available quantity cannot go below 0"]
     },
     donorDetails: {
       fullName: { type: String },
@@ -33,7 +34,7 @@ const inventorySchema = new mongoose.Schema(
         confirmation: { type: Boolean },
       }
     },
-    donar: {
+    donor: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "users",
     },
@@ -44,7 +45,7 @@ const inventorySchema = new mongoose.Schema(
     organisation: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "users",
-      required: false, // ✅ optional now
+      required: false, 
     },
   },
   { timestamps: true }

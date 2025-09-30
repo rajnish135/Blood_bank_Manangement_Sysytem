@@ -1,10 +1,14 @@
 const express = require("express");
-const authMiddelware = require("../middleware/authMiddleware.js");
+const authMiddleware = require("../middleware/authMiddleware.js");
 const {
-  getDonarsListController,
+  getDonorsListController,
   getHospitalListController,
   getOrgListController,
-  deleteDonarController,
+  deleteDonorController,
+  blockUnblockUserController,
+  getBlockedUsersCount,
+  getHospitalListWithStockController,
+  getOrgListWithStockController,
 } = require("../controllers/adminController");
 const adminMiddleware = require("../middleware/adminMiddleware.js");
 
@@ -13,30 +17,62 @@ const router = express.Router();
 
 //Routes
 
-//GET || DONAR LIST
+//GET || DONOR LIST
 router.get(
-  "/donar-list",
-  authMiddelware,
+  "/donor-list",
+  authMiddleware,
   adminMiddleware,
-  getDonarsListController
+  getDonorsListController
 );
 //GET || HOSPITAL LIST
 router.get(
   "/hospital-list",
-  authMiddelware,
+  authMiddleware,
   adminMiddleware,
   getHospitalListController
 );
 //GET || ORG LIST
-router.get("/org-list", authMiddelware, adminMiddleware, getOrgListController);
+router.get("/org-list", authMiddleware, adminMiddleware, getOrgListController);
+
+//GET || HOSPITAL LIST WITH BLOOD STOCK
+router.get(
+  "/hospital-list-with-stock",
+  authMiddleware,
+  adminMiddleware,
+  getHospitalListWithStockController
+);
+
+//GET || ORG LIST WITH BLOOD STOCK
+router.get(
+  "/org-list-with-stock",
+  authMiddleware,
+  adminMiddleware,
+  getOrgListWithStockController
+);
 // ==========================
 
-// DELETE DONAR || GET
+// DELETE DONOR || GET
 router.delete(
-  "/delete-donar/:id",
-  authMiddelware,
+  "/delete-donor/:id",
+  authMiddleware,
   adminMiddleware,
-  deleteDonarController
+  deleteDonorController
+);
+
+// BLOCK/UNBLOCK USER
+router.put(
+  "/block-unblock/:id",
+  authMiddleware,
+  adminMiddleware,
+  blockUnblockUserController
+);
+
+// GET BLOCKED USERS COUNT
+router.get(
+  "/blocked-count",
+  authMiddleware,
+  adminMiddleware,
+  getBlockedUsersCount
 );
 
 //EXPORT

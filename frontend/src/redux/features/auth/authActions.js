@@ -7,7 +7,7 @@ export const userLogin = createAsyncThunk(
     'auth/login',
     async ({role, email, password}, {rejectWithValue}) => {
         try {
-            const {data} = await API.post('/auth/login',{role,email,password})
+            const {data} = await API.post('/api/auth/login',{role,email,password})
             if(data.success){
                 localStorage.setItem('token', data.token);
                 toast.success(data.message)
@@ -36,10 +36,12 @@ export const userRegister = createAsyncThunk(
         address,
         phone,
         age,
+        city,
         gender,
-        weight}, {rejectWithValue}) => {
+        weight,
+        bloodGroup}, {rejectWithValue}) => {
             try{
-                const {data}=await API.post('/auth/register',{
+                const {data}=await API.post('/api/auth/register',{
                     name,
                     role,
                     email,
@@ -50,18 +52,23 @@ export const userRegister = createAsyncThunk(
                     address,
                     phone,
                     age,
+                    city,
                     gender,
-                    weight
+                    weight,
+                    bloodGroup
                 })
                 
                 if(data.success){
                     toast.success(data.message);
                     window.location.replace('/login');
+                    return data;
                 }else{
                     toast.error(data.message,{position:"top-left"});
+                    return rejectWithValue(data.message);
                 }
 
             }catch(error){
+                console.log("Error in register action: ", error);
                 if(error.response && error.response.data.message){
                     toast.error(error.response.data.message)
                     return rejectWithValue(error.response.data.message)
@@ -77,7 +84,7 @@ export const getCurrentUser = createAsyncThunk(
     'auth/getCurrentUser',
     async(_, {rejectWithValue})=>{
         try{
-            const res = await API.get('/auth/current-user');
+            const res = await API.get('/api/auth/current-user');
             if(res?.data?.success){
                 return res?.data;
             }else{

@@ -3,101 +3,196 @@ const inventoryModel = require("../models/inventoryModel");
 const userModel = require("../models/userModel");
 const { getOrganisationGroupSummary } = require('./analyticsController');
 
-
 const createInventoryController = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
-    const { inventoryType, email, organisation, donorDetails, hospitalId } = req.body;
+    const {
+      inventoryType,
+      email,
+      organisation,    // optional org id
+      donorDetails,
+      donorId,        // optional donor id if org sends donor id
+      hospitalId,
+      bloodGroup
+    } = req.body;
 
     // find user making the request
-    const user = await userModel.findById(req.user.userId);
-
+    const user = await userModel.findById(req.user.userId).session(session);
     if (!user) {
+      await session.abortTransaction();
+      session.endSession();
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    // donors donate IN to an organisation (provided via email)
-    if (inventoryType === "in" && user.role === "donar") {
-      // email expected to be organisation email
-      const orgUser = await userModel.findOne({ email, role: 'organisation' });
-      if (!orgUser) {
-        return res.status(400).json({ success: false, message: "Organisation not found for provided email" });
+    // ---------- IN: donor is donating (donor user) ----------
+    if (inventoryType === "in" && user.role === "donor") {
+      // resolve organisation by provided email or organisation id
+      let orgUser = null;
+      if (organisation) {
+        orgUser = await userModel.findOne({ _id: organisation, role: "organisation" }).session(session);
       }
-      req.body.donar = user._id;
+      if (!orgUser && email) {
+        orgUser = await userModel.findOne({ email, role: "organisation" }).session(session);
+      }
+      if (!orgUser) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "Organisation not found for provided identifier" });
+      }
+
+      req.body.donor = user._id;
       req.body.organisation = orgUser._id;
 
-      // enforce age and auto-assign quantity based on weight
-      const donorAge = user.age || donorDetails?.age;
+      // ensure bloodGroup present (try request, donor profile, donorDetails)
+      req.body.bloodGroup = req.body.bloodGroup || user.bloodGroup || donorDetails?.bloodGroup;
+      if (!req.body.bloodGroup) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "bloodGroup is required" });
+      }
+
+      // quantity: try weight -> donorWeight or provided quantity
       const donorWeight = user.weight || donorDetails?.weight;
-      if (donorAge && (donorAge < 18 || donorAge > 65)) {
-        return res.status(400).json({ success: false, message: "Donation rejected: age must be between 18 and 65" });
+      if (!req.body.quantity) {
+        if (donorWeight) req.body.quantity = donorWeight >= 55 ? 450 : 350;
+        else req.body.quantity = 450; // sensible default
       }
-      if (donorWeight) {
-        req.body.quantity = donorWeight >= 55 ? 450 : 350;
-      }
-    }
 
-    // organisations can create IN on behalf of a donor (email is donor email)
-    if (inventoryType === "in" && user.role === "organisation") {
-      const donorUser = await userModel.findOne({ email, role: 'donar' });
-      if (!donorUser) {
-        return res.status(400).json({ success: false, message: "Donor not found for provided email" });
-      }
-      req.body.donar = donorUser._id;
-      req.body.organisation = user._id;
-
-      // enforce donor age and auto-assign quantity using donor profile if available or provided in donorDetails
-      const donorAge = donorUser.age || donorDetails?.age;
-      const donorWeight = donorUser.weight || donorDetails?.weight;
-      if (donorAge && (donorAge < 18 || donorAge > 65)) {
-        return res.status(400).json({ success: false, message: "Donation rejected: donor age must be between 18 and 65" });
-      }
-      if (donorWeight) {
-        req.body.quantity = donorWeight >= 55 ? 450 : 350;
-      }
-    }
-
-    // organisations create OUT for a hospital (prefer explicit hospitalId, otherwise find by email)
-    if (inventoryType === "out" && user.role === "organisation") {
-      let hospitalUser = null;
-      if (hospitalId) {
-        hospitalUser = await userModel.findOne({ _id: hospitalId, role: 'hospital' });
-      }
-      if (!hospitalUser && email) {
-        hospitalUser = await userModel.findOne({ email, role: 'hospital' });
-      }
-      if (!hospitalUser) {
-        return res.status(400).json({ success: false, message: "Hospital not found for provided identifier" });
-      }
-      req.body.hospital = hospitalUser._id;
-      req.body.organisation = user._id;
-    }
-
-    // hospitals are not allowed to create inventory directly in this simplified flow
-    if (user.role === 'hospital' && (inventoryType === 'in' || inventoryType === 'out')) {
-      return res.status(403).json({ success: false, message: "Hospitals cannot create inventory directly" });
-    }
-
-    // For donor IN, require basic donor details & confirmation
-    if (inventoryType === 'in' && user.role === 'donar') {
+      // eligibility confirmation
       if (!donorDetails || !donorDetails.eligibility?.confirmation) {
+        await session.abortTransaction();
+        session.endSession();
         return res.status(400).json({ success: false, message: "Please confirm your details before donating" });
       }
     }
 
+    // ---------- IN: organisation records donation for donor ----------
+    if (inventoryType === "in" && user.role === "organisation") {
+      // resolve donor by donorId or email
+      let donorUser = null;
+      if (donorId) donorUser = await userModel.findOne({ _id: donorId, role: "donor" }).session(session);
+      if (!donorUser && email) donorUser = await userModel.findOne({ email, role: "donor" }).session(session);
+
+      if (!donorUser) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "Donor not found for provided identifier" });
+      }
+
+      req.body.donor = donorUser._id;
+      req.body.organisation = user._id;
+
+      // ensure bloodGroup present (try request, donor profile, donorDetails)
+      req.body.bloodGroup = req.body.bloodGroup || donorUser.bloodGroup || donorDetails?.bloodGroup;
+      if (!req.body.bloodGroup) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "bloodGroup is required" });
+      }
+
+      // quantity: try weight -> donorWeight or provided quantity
+      const donorWeight = donorUser.weight || donorDetails?.weight;
+      if (!req.body.quantity) {
+        if (donorWeight) req.body.quantity = donorWeight >= 55 ? 450 : 350;
+        else req.body.quantity = 450;
+      }
+    }
+
+    // ---------- OUT: organisation -> hospital (unchanged, but defensive) ----------
+    if (inventoryType === "out" && user.role === "organisation") {
+      let hospitalUser = null;
+      if (hospitalId) hospitalUser = await userModel.findOne({ _id: hospitalId, role: "hospital" }).session(session);
+      if (!hospitalUser && email) hospitalUser = await userModel.findOne({ email, role: "hospital" }).session(session);
+      if (!hospitalUser) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "Hospital not found for provided identifier" });
+      }
+
+      req.body.hospital = hospitalUser._id;
+      req.body.organisation = user._id;
+
+      // stock validation (same as before)
+      const bg = bloodGroup || req.body.bloodGroup;
+      const qty = Number(req.body.quantity || 0);
+
+      if (!bg) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "bloodGroup is required for OUT inventory" });
+      }
+      if (!qty || qty <= 0) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({ success: false, message: "quantity must be a positive number" });
+      }
+
+      const inAgg = await inventoryModel.aggregate([
+        { $match: { organisation: new mongoose.Types.ObjectId(user._id), bloodGroup: bg, inventoryType: "in" } },
+        { $group: { _id: null, totalIn: { $sum: "$quantity" } } }
+      ]).session(session);
+
+      const outAgg = await inventoryModel.aggregate([
+        { $match: { organisation: new mongoose.Types.ObjectId(user._id), bloodGroup: bg, inventoryType: "out" } },
+        { $group: { _id: null, totalOut: { $sum: "$quantity" } } }
+      ]).session(session);
+
+      const totalIn = inAgg[0]?.totalIn || 0;
+      const totalOut = outAgg[0]?.totalOut || 0;
+      const availableStock = totalIn - totalOut;
+
+      if (availableStock < qty) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(400).json({
+          success: false,
+          message: `Donation failed: organisation does not have enough stock for ${bg}. Available: ${availableStock} ml, Requested: ${qty} ml`
+        });
+      }
+    }
+
+    // Hospitals cannot create inventory
+    if (user.role === "hospital" && (inventoryType === "in" || inventoryType === "out")) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(403).json({ success: false, message: "Hospitals cannot create inventory directly" });
+    }
+
+    // final safety: if IN then donor must be set (guarantee)
+    if (inventoryType === "in" && !req.body.donor) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ success: false, message: "Donor is required for IN inventory" });
+    }
+
+    // All checks passed — create record (within transaction)
     const inventory = new inventoryModel(req.body);
-    await inventory.save();
+    await inventory.save({ session });
+
+    // debug log - helpful to confirm donor/organisation saved
+    console.log("Saved inventory:", {
+      _id: inventory._id,
+      inventoryType: inventory.inventoryType,
+      donor: String(inventory.donor),
+      organisation: String(inventory.organisation),
+      quantity: inventory.quantity,
+      bloodGroup: inventory.bloodGroup
+    });
+
+    await session.commitTransaction();
+    session.endSession();
 
     return res.status(201).json({
       success: true,
       message: "New inventory record created",
       inventory,
     });
-
-  } 
-
-  catch (error) {
-    console.log("Error in creating inventory: ", error);
-    return res.status(500).json({ success: false, message: "Server error", error });
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+    console.error("Error in creating inventory: ", error);
+    return res.status(500).json({ success: false, message: "Server error", error: error.message || error });
   }
 };
 
@@ -111,7 +206,7 @@ const getInventoryController = async (req, res) => {
     }
     const inventory = await inventoryModel
       .find(query)
-      .populate("donar")
+      .populate("donor")
       .populate("hospital")
       .populate("organisation")
       .sort({ createdAt: -1 });
@@ -134,7 +229,7 @@ const getInventoryHospitalController = async (req, res) => {
   try {
     const inventory = await inventoryModel
       .find(req.body.filters)
-      .populate("donar")
+      .populate("donor")
       .populate("hospital")
       .populate("organisation")
       .sort({ createdAt: -1 });
@@ -218,29 +313,63 @@ const getStockSummaryController = async (req, res) => {
 
 // Donor stats for current organisation
 const getDonorStatsController = async (req, res) => {
-  try {
-    const orgId = req.user.userId;
-    const donors = await inventoryModel.aggregate([
-      { $match: { organisation: new mongoose.Types.ObjectId(orgId), inventoryType: 'in' } },
-      { $group: { _id: "$donar", totalQuantity: { $sum: "$quantity" }, lastDonation: { $max: "$createdAt" }, count: { $sum: 1 }, bloodGroups: { $addToSet: "$bloodGroup" } } },
+   try {
+    const orgId = req.user.userId; // caller is org
+    // fetch all donors (so UI shows every registered donor, even those with 0 donations to this org)
+    const donors = await userModel.find({ role: 'donor' }).select('-password');
+
+    // aggregate stats for donations that belong to this organisation
+    const donationStats = await inventoryModel.aggregate([
+      {
+        $match: {
+          organisation: new mongoose.Types.ObjectId(orgId),
+          inventoryType: 'in',
+          donor: { $ne: null }
+        }
+      },
+      {
+        $group: {
+          _id: '$donor',
+          totalDonations: { $sum: 1 },
+          totalQuantity: { $sum: '$quantity' },
+          lastDonationDate: { $max: '$createdAt' },
+          bloodGroupsDonated: { $addToSet: '$bloodGroup' }
+        }
+      }
     ]);
-    const populated = await userModel.find({ _id: { $in: donors.map(d => d._id) } }).select('name email phone');
-    const map = new Map(populated.map(u => [String(u._id), u]));
-    const rows = donors.map(d => ({
-      donorId: d._id,
-      name: map.get(String(d._id))?.name || 'Donor',
-      contact: map.get(String(d._id))?.phone || map.get(String(d._id))?.email || '-',
-      totalDonationsCount: d.count,
-      lastDonationDate: d.lastDonation,
-      totalQuantity: d.totalQuantity,
-      bloodGroups: d.bloodGroups,
-    }));
-    return res.status(200).send({ success: true, rows });
+
+    const statsMap = new Map(donationStats.map(s => [String(s._id), s]));
+
+    const donorsWithDonationInfo = donors.map(donor => {
+      const key = String(donor._id);
+      const stats = statsMap.get(key);
+      return {
+        ...donor.toObject(),
+        donationInfo: stats ? {
+          totalDonations: stats.totalDonations,
+          totalQuantity: stats.totalQuantity,
+          lastDonationDate: stats.lastDonationDate,
+          bloodGroupsDonated: stats.bloodGroupsDonated
+        } : {
+          totalDonations: 0,
+          totalQuantity: 0,
+          lastDonationDate: null,
+          bloodGroupsDonated: []
+        }
+      };
+    });
+
+    return res.status(200).send({
+      success: true,
+      message: "Donor Record Fetched Successfully",
+      donors: donorsWithDonationInfo,
+    });
   } catch (error) {
-    console.log(error);
-    return res.status(500).send({ success: false, message: 'Error computing donor stats', error });
+    console.error("Error in getDonorsController:", error);
+    return res.status(500).send({ success: false, message: "Error fetching donors", error: error.message || error });
   }
 };
+
 
 // Hospital stats and totals for current organisation
 const getHospitalStatsController = async (req, res) => {
@@ -354,6 +483,9 @@ const connectHospitalController = async (req, res) => {
   try {
     const orgId = req.user.userId;
     const { hospitalId } = req.body;
+    
+    console.log('Connect hospital request:', { orgId, hospitalId });
+    
     const org = await userModel.findById(orgId);
     if (!org || org.role !== 'organisation') {
       return res.status(403).send({ success: false, message: 'Only organisations can connect' });
@@ -362,38 +494,75 @@ const connectHospitalController = async (req, res) => {
     if (!hospital || hospital.role !== 'hospital') {
       return res.status(400).send({ success: false, message: 'Invalid hospital' });
     }
-    org.connectedHospitals = org.connectedHospitals || [];
-    if (!org.connectedHospitals.find(id => String(id) === String(hospitalId))) {
-      org.connectedHospitals.push(hospitalId);
-      await org.save();
+    
+    const connectedHospitals = org.connectedHospitals || [];
+    if (!connectedHospitals.find(id => String(id) === String(hospitalId))) {
+      connectedHospitals.push(hospitalId);
+      await userModel.updateOne(
+        { _id: orgId }, 
+        { $set: { connectedHospitals: connectedHospitals } }
+      );
+      console.log('Hospital connected successfully:', { orgId, hospitalId, connectedHospitals: connectedHospitals });
+    } else {
+      console.log('Hospital already connected:', { orgId, hospitalId });
     }
+    
     return res.status(200).send({ success: true, message: 'Hospital connected' });
   } catch (error) {
-    console.log(error);
+    console.log('Error connecting hospital:', error);
     return res.status(500).send({ success: false, message: 'Error connecting hospital', error });
   }
 };
 
 
-const getDonarsController = async (req, res) => {
+const getDonorsController = async (req, res) => {
   try {
     const organisation = req.user.userId;
-    //find donars
-    const donorId = await inventoryModel.distinct("donar", {
-      organisation,
-    });
-    const donars = await userModel.find({ _id: { $in: donorId } });
+    
+    // Get all donors (not just those who donated to this organisation)
+    const donors = await userModel.find({ role: 'donor' });
+
+    // Get donation information for each donor
+    const donorsWithDonationInfo = await Promise.all(
+      donors.map(async (donor) => 
+      {
+        // Get donation history for this donor with this organisation
+        const donationHistory = await inventoryModel.find({
+          donor: donor._id,
+          
+          inventoryType: 'in'
+        }).sort({ createdAt: -1 });
+
+        // Calculate donation statistics
+        const totalDonations = donationHistory.length;
+        const totalQuantity = donationHistory.reduce((sum, donation) => sum + (donation.quantity || 0), 0);
+        const lastDonation = donationHistory.length > 0 ? donationHistory[0] : null;
+        const bloodGroupsDonated = [...new Set(donationHistory.map(d => d.bloodGroup))];
+
+        return {
+          ...donor.toObject(),
+          donationInfo: {
+            totalDonations,
+            totalQuantity,
+            lastDonationDate: lastDonation?.createdAt,
+            lastDonationQuantity: lastDonation?.quantity,
+            lastDonationBloodGroup: lastDonation?.bloodGroup,
+            bloodGroupsDonated
+          }
+        };
+      })
+    );
 
     return res.status(200).send({
       success: true,
-      message: "Donar Record Fetched Successfully",
-      donars,
+      message: "Donor Record Fetched Successfully",
+      donors: donorsWithDonationInfo,
     });
   } catch (error) {
     console.log(error);
     return res.status(500).send({
       success: false,
-      message: "Error in Donar records",
+      message: "Error in Donor records",
       error,
     });
   }
@@ -426,8 +595,8 @@ const getHospitalController = async (req, res) => {
 
 const getOrgnaisationController = async (req, res) => {
   try {
-    const donar = req.user.userId;
-    const orgId = await inventoryModel.distinct("organisation", { donar });
+    const donor = req.user.userId;
+    const orgId = await inventoryModel.distinct("organisation", { donor });
     //find org
     const organisations = await userModel.find({
       _id: { $in: orgId },
@@ -500,7 +669,7 @@ module.exports = {
   createInventoryController,
   getInventoryController,
   getHospitalController,
-  getDonarsController,
+  getDonorsController,
   getOrgnaisationController,
   getOrgnaisationForHospitalController,
   getInventoryHospitalController,

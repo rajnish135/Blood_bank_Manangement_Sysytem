@@ -1,49 +1,110 @@
 const userModel = require('../models/userModel.js')
+const verificationModel = require('../models/verificationModel.js')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken');
+const { generateToken, sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService.js');
 
 const registerController = async (req, res) => {
-    try {
-      // Donor age validation
-      if (req.body.role === 'donar') {
-        const ageNum = Number(req.body.age);
-        if (!Number.isFinite(ageNum)) {
-          return res.status(400).send({ success: false, message: 'Age is required for donors' });
-        }
-        if (ageNum < 18) {
-          return res.status(400).send({ success: false, message: 'Donors must be at least 18 years old' });
-        }
-      }
+  try {
+    const {
+      name,
+      role,
+      email,
+      password,
+      organisationName,
+      hospitalName,
+      website,
+      address,
+      city,
+      phone,
+      age,
+      gender,
+      weight,
+      bloodGroup
+    } = req.body;
 
-      const exisitingUser = await userModel.findOne({ email: req.body.email });
-      //validation
-      if (exisitingUser) {
-        return res.status(200).send({
-          success: false,
-          message: "User ALready exists",
-        });
-      }
-      //hash password
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(req.body.password, salt);
-      req.body.password = hashedPassword;
-      //rest data
-      const user = new userModel(req.body);
-      await user.save();
-      return res.status(201).send({
-        success: true,
-        message: "User Registerd Successfully",
-        user,
-      });
-    } catch (error) {
-      console.log(error);
-      res.status(500).send({
-        success: false,
-        message: "Error In Register API",
-        error,
-      });
+    // Field validations
+    if (!role) 
+      return res.status(400).send({ success: false, message: "Role is required" });
+    if (!email) 
+      return res.status(400).send({ success: false, message: "Email is required" });
+    if (!password) 
+      return res.status(400).send({ success: false, message: "Password is required" });
+    if (!city) 
+      return res.status(400).send({ success: false, message: "City is required" });
+    if (!phone) 
+      return res.status(400).send({ success: false, message: "Phone number is required" });
+    if (!address) 
+      return res.status(400).send({ success: false, message: "Address is required" });
+
+    // Donor-specific validations
+    if (role === "donor") {
+      if (!age) 
+        return res.status(400).send({ success: false, message: "Age is required for donors" });
+      if (Number(age) < 18) 
+        return res.status(400).send({ success: false, message: "Donors must be at least 18 years old" });
+      if (!bloodGroup) 
+        return res.status(400).send({ success: false, message: "Blood group is required for donors" });
     }
-  };
+
+    // Check if user exists
+    const existingUser = await userModel.findOne({ email });
+    if (existingUser) 
+      return res.status(400).send({ success: false, message: "User already exists" });
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Save user in a single line using create()
+    const user = await userModel.create({
+      name,
+      role,
+      email,
+      password: hashedPassword,
+      organisationName,
+      hospitalName,
+      website,
+      address,
+      city,
+      phone,
+      age: age ? Number(age) : undefined,
+      gender,
+      weight: weight ? Number(weight) : undefined,
+      bloodGroup
+    });
+
+    // Create verification token
+    const verificationToken = generateToken();
+    await verificationModel.create({
+      user: user._id,
+      token: verificationToken,
+      type: 'email_verification'
+    });
+
+    // Send verification email
+    const emailSent = await sendVerificationEmail(user, verificationToken);
+
+    return res.status(201).send({
+      success: true,
+      message: emailSent 
+        ? "User registered successfully. Please check your email to verify your account." 
+        : "User registered successfully. Please contact support for email verification.",
+      user,
+      requireVerification: true
+    });
+
+  } 
+  catch (error) {
+    console.error("REGISTER ERROR:", error?.message, error?.stack);
+    return res.status(500).send({
+      success: false,
+      message: "Error in Register API",
+      error: error?.message || error?.toString()
+    });
+  }
+};
+
 
 const loginController = async (req, res) => {
   try {
@@ -72,6 +133,17 @@ const loginController = async (req, res) => {
         message: "Invalid Credentials",
       });
     }
+    
+    // Check email verification status
+    if (!user.emailVerified) 
+    {
+      return res.status(403).send({
+        success: false,
+        message: "Please verify your email before logging in. Check your email for verification link.",
+        requireVerification: true,
+      });
+    }
+    
     const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
       expiresIn: "1d",
     });
@@ -82,7 +154,8 @@ const loginController = async (req, res) => {
       user,
     });
 
-  } catch (error) {
+  } 
+  catch (error) {
     console.log(error);
     res.status(500).send({
       success: false,
@@ -110,4 +183,199 @@ const currentUserController = async (req, res) => {
   }
 };
 
-module.exports = {registerController,loginController,currentUserController};
+// Verify email
+const verifyEmailController = async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    const verification = await verificationModel.findOne({
+      token,
+      type: 'email_verification',
+      used: false,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!verification) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid or expired verification token"
+      });
+    }
+
+    // Mark verification as used
+    verification.used = true;
+    verification.usedAt = new Date();
+    await verification.save();
+
+    // Update user email verification status
+    await userModel.findByIdAndUpdate(verification.user, {
+      emailVerified: true,
+      emailVerifiedAt: new Date()
+    });
+
+    return res.status(200).send({
+      success: true,
+      message: "Email verified successfully. You can now log in to your account."
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).send({
+      success: false,
+      message: "Error In Email Verification API",
+      error,
+    });
+  }
+};
+
+// Forgot password
+const forgotPasswordController = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await userModel.findOne({ email });
+    if (!user) {
+      return res.status(404).send({
+        success: false,
+        message: "User not found with this email"
+      });
+    }
+
+    // Generate reset token
+    const resetToken = generateToken();
+    const verification = new verificationModel({
+      user: user._id,
+      token: resetToken,
+      type: 'password_reset',
+    });
+    await verification.save();
+
+    // Send reset email
+    const emailSent = await sendPasswordResetEmail(user, resetToken);
+
+    return res.status(200).send({
+      success: true,
+      message: emailSent 
+        ? "Password reset link sent to your email" 
+        : "Failed to send reset email. Please try again.",
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).send({
+      success: false,
+      message: "Error In Forgot Password API",
+      error,
+    });
+  }
+};
+
+// Reset password
+const resetPasswordController = async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    const verification = await verificationModel.findOne({
+      token,
+      type: 'password_reset',
+      used: false,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!verification) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid or expired reset token"
+      });
+    }
+
+    // Mark verification as used
+    verification.used = true;
+    verification.usedAt = new Date();
+    await verification.save();
+
+    // Hash new password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // Update user password
+    await userModel.findByIdAndUpdate(verification.user, {
+      password: hashedPassword
+    });
+
+    return res.status(200).send({
+      success: true,
+      message: "Password reset successfully. You can now log in with your new password."
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).send({
+      success: false,
+      message: "Error In Reset Password API",
+      error,
+    });
+  }
+};
+
+// Resend verification email
+const resendVerificationController = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await userModel.findOne({ email });
+    if (!user) {
+      return res.status(404).send({
+        success: false,
+        message: "User not found with this email"
+      });
+    }
+
+    if (user.emailVerified) {
+      return res.status(400).send({
+        success: false,
+        message: "Email is already verified"
+      });
+    }
+
+    // Delete any existing unused verification tokens for this user
+    await verificationModel.deleteMany({
+      user: user._id,
+      type: 'email_verification',
+      used: false
+    });
+
+    // Generate new verification token
+    const verificationToken = generateToken();
+    const verification = new verificationModel({
+      user: user._id,
+      token: verificationToken,
+      type: 'email_verification',
+    });
+    await verification.save();
+
+    // Send verification email
+    const emailSent = await sendVerificationEmail(user, verificationToken);
+
+    return res.status(200).send({
+      success: true,
+      message: emailSent 
+        ? "Verification email sent successfully. Please check your email." 
+        : "Failed to send verification email. Please try again.",
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).send({
+      success: false,
+      message: "Error In Resend Verification API",
+      error,
+    });
+  }
+};
+
+module.exports = {
+  registerController,
+  loginController,
+  currentUserController,
+  verifyEmailController,
+  forgotPasswordController,
+  resetPasswordController,
+  resendVerificationController
+};

@@ -1,54 +1,110 @@
-import React, { useEffect } from 'react'
 import { MdOutlineBloodtype } from "react-icons/md";
 import { HiOutlineLogout } from "react-icons/hi";
-import { FaUserAlt } from "react-icons/fa";
-import { useSelector } from 'react-redux';
-import {Link, useLocation} from 'react-router-dom'
+import { FaUserAlt, FaBars } from "react-icons/fa";
+import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 
-const Header = () => {
+const Header = ({ toggleSidebar, isMobile }) => {
+  const { user } = useSelector((state) => state.auth);
 
-    const {user} = useSelector(state=> state.auth);
-    const location = useLocation();
-    //logout handler
-    const handleLogout=()=>{
-        localStorage.clear();
-        alert('Logout Successful !')
-        window.location.reload();
-    }
-    return (
-    <>
-        <nav className='navbar'>
-            <div className="container-fluid">
-                <div className="navbar-brand h1"><MdOutlineBloodtype color='red'/>RED <span className='gold'>GOLD</span></div>
-                <ul className='navbar-nav flex-row'>
-                    <li className="nav-item mx-3">
-                        <p className='nav-link'><FaUserAlt/> Welcome <span className='gold'> {user?.name || user?.hospitalName || user?.organisationName} &nbsp;</span>
-                        <span className="badge bg-secondary">{user?.role}</span>
-                        </p>
-                    </li>
-                    {
-                        (location.pathname === '/' || location.pathname === '/donar' || location.pathname === '/hospital') ? (
-                            <li className='nav-item mx-3'>
-                                <Link to='/analytics' className='nav-link'>
-                                    Analytics
-                                </Link>
-                            </li>
-                        ):(
-                            <li className='nav-item mx-3'>
-                                <Link to='/' className='nav-link'>
-                                    Home
-                                </Link>
-                            </li>
-                        )
-                    }
-                    <li className="nav-item mx-3">
-                        <button className='btn btn-danger' onClick={handleLogout}> <HiOutlineLogout color='white' /> Logout</button>
-                    </li>
-                </ul>
-            </div>
-        </nav>
-    </>
-  )
-}
+  const handleLogout = () => {
+    localStorage.clear();
+    alert("Logout Successful!");
+    window.location.reload();
+  };
 
-export default Header
+  return (
+    <nav className="navbar">
+      <div className="container-fluid d-flex align-items-center justify-content-between">
+        {/* Hamburger - mobile only */}
+        {isMobile && (
+          <button
+            className="mobile-menu-toggle"
+            onClick={toggleSidebar}
+            aria-label="Toggle sidebar"
+            type="button"
+          >
+            <FaBars />
+          </button>
+        )}
+
+        {/* Logo */}
+        <div className="navbar-brand h1 mb-0 d-flex align-items-center">
+          <MdOutlineBloodtype color="gold" />
+          Life<span className="gold">Link</span>
+        </div>
+
+        {/* Desktop Navigation */}
+        <ul className="navbar-nav flex-row d-none d-md-flex">
+          <li className="nav-item mx-3">
+            <p className="nav-link mb-0">
+              <FaUserAlt /> Welcome{" "}
+              <span className="gold">
+                {user?.name ||
+                  user?.hospitalName ||
+                  user?.organisationName}{" "}
+              </span>
+              <span className="badge bg-secondary">{user?.role}</span>
+            </p>
+          </li>
+          <li className="nav-item mx-3">
+            <Link to="/" className="nav-link">
+              Home
+            </Link>
+          </li>
+          <li className="nav-item mx-3">
+            <button className="btn btn-danger btn-sm" onClick={handleLogout}>
+              <HiOutlineLogout color="white" /> Logout
+            </button>
+          </li>
+        </ul>
+
+        {/* Mobile Dropdown */}
+        <div className="d-md-none">
+          <div className="dropdown">
+            <button
+              className="btn btn-outline-light dropdown-toggle"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              <FaUserAlt />
+            </button>
+            <ul className="dropdown-menu dropdown-menu-end">
+              <li className="dropdown-item-text">
+                <small className="text-muted">Welcome</small>
+                <br />
+                <strong>
+                  {user?.name ||
+                    user?.hospitalName ||
+                    user?.organisationName}
+                </strong>
+                <br />
+                <span className="badge bg-secondary">{user?.role}</span>
+              </li>
+              <li>
+                <hr className="dropdown-divider" />
+              </li>
+              <li>
+                <Link to="/" className="dropdown-item">
+                  <i className="fas fa-home me-2"></i>Home
+                </Link>
+              </li>
+              <li>
+                <button
+                  className="dropdown-item text-danger"
+                  onClick={handleLogout}
+                >
+                  <HiOutlineLogout className="me-2" /> Logout
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+export default Header;
+

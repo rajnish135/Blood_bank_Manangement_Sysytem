@@ -4,14 +4,15 @@ import store from "../redux/store";
 export const handleLogin = (e, email, password, role) => {
   e.preventDefault();
   try {
-    if(!role || !email || !password){
-        return alert("Please Provide All Fields")
+    if (!role || !email || !password) {
+      return alert("Please Provide All Fields");
     }
-    store.dispatch(userLogin({email, password, role}));
+    store.dispatch(userLogin({ email, password, role }));
   } catch (error) {
     console.log("Error in login: ", error);
   }
 };
+
 export const handleRegister = (
   e,
   name,
@@ -22,34 +23,57 @@ export const handleRegister = (
   hospitalName,
   website,
   address,
+  city,
   phone,
   age,
   gender,
-  weight
+  weight,
+  bloodGroup
 ) => {
   e.preventDefault();
   try {
-    if (role === 'donar') {
+    console.log(name, role, email, password, city, address,  age, bloodGroup)
+    
+    if (!city) {
+      alert("City is required gg");
+      return;
+    }
+    if (!email || !password || !role) {
+      alert("Please fill all required fields");
+      return;
+    }
+
+    // ✅ Donor-specific validations
+    if (role === "donor") {
       if (!age || Number(age) < 18) {
-        alert('Donors must be at least 18 years old');
+        alert("Donors must be at least 18 years old");
+        return;
+      }
+      if (!bloodGroup) {
+        alert("Blood group is required for donors");
         return;
       }
     }
-    store.dispatch(userRegister(
-      {name,
-      role,
-      email,
-      password,
-      organisationName,
-      hospitalName,
-      website,
-      address,
-      phone,
-      age: age ? Number(age) : undefined,
-      gender: gender || undefined,
-      weight: weight ? Number(weight) : undefined,
-      }
-    ))
+
+    // ✅ Dispatch register action with all fields
+    store.dispatch(
+      userRegister({
+        name,
+        role,
+        email,
+        password,
+        organisationName,
+        hospitalName,
+        website,
+        address,
+        city, // <-- now guaranteed
+        phone,
+        age: age ? Number(age) : undefined,
+        gender: gender || undefined,
+        weight: weight ? Number(weight) : undefined,
+        bloodGroup: bloodGroup || undefined,
+      })
+    );
   } catch (error) {
     console.log("Error in Register: ", error);
   }

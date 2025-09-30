@@ -1,6 +1,6 @@
 const express = require('express');
 const authMiddleware = require('../middleware/authMiddleware');
-const { createInventoryController, getInventoryController, getDonarsController, getHospitalController, getOrgnaisationController, getOrgnaisationForHospitalController, getInventoryHospitalController, getRecentInventoryController, listAllOrganisationsController, getStockSummaryController, getDonorStatsController, getHospitalStatsController, listAllHospitalsController, connectHospitalController, getHospitalDonationHistoryController } = require('../controllers/inventoryController');
+const { createInventoryController, getInventoryController, getDonorsController, getHospitalController, getOrgnaisationController, getOrgnaisationForHospitalController, getInventoryHospitalController, getRecentInventoryController, listAllOrganisationsController, getStockSummaryController, getDonorStatsController, getHospitalStatsController, listAllHospitalsController, connectHospitalController, getHospitalDonationHistoryController } = require('../controllers/inventoryController');
 const router = express.Router();
 
 
@@ -12,7 +12,7 @@ router.get('/get-recent-inventory', authMiddleware, getRecentInventoryController
 router.post('/get-inventory-hospital', authMiddleware, getInventoryHospitalController);
 
 
-router.get('/get-donars', authMiddleware, getDonarsController);
+router.get('/get-donors', authMiddleware, getDonorsController);
 router.get('/get-hospitals', authMiddleware, getHospitalController);
 router.get('/get-organisation', authMiddleware, getOrgnaisationController);
 router.get('/get-organisation-for-hospital', authMiddleware, getOrgnaisationForHospitalController);

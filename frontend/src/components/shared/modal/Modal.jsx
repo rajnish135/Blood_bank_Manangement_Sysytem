@@ -5,11 +5,11 @@ import API from "../../../services/API";
 
 const Modal = () => {
   const { user } = useSelector((state) => state.auth);
-  const isDonor = user?.role === 'donar';
+  const isDonor = user?.role === 'donor';
   const isOrganisation = user?.role === 'organisation';
 
   const [inventoryType, setInventoryType] = useState(isDonor ? "in" : "out");
-  const [bloodGroup, setBloodGroup] = useState("");
+  const [bloodGroup, setBloodGroup] = useState(user?.bloodGroup || "");
   const [quantity, setQuantity] = useState(0);
   const [email, setEmail] = useState(user?.email || "");
   const [orgs, setOrgs] = useState([]);
@@ -34,7 +34,7 @@ const Modal = () => {
     const fetchOrgs = async () => {
       try {
         if (isDonor) {
-          const { data } = await API.get('/inventory/all-organisations');
+          const { data } = await API.get('/api/inventory/all-organisations');
           if (data?.success) {
             setOrgs(data.organisations || []);
           }
@@ -81,7 +81,8 @@ const Modal = () => {
   // handle modal data
   const handleModalSubmit = async () => {
     try {
-      if (!bloodGroup) return alert("Please select a blood group");
+      if (isDonor && !bloodGroup) return alert("Blood group is required");
+      if (!isDonor && !bloodGroup) return alert("Please select a blood group");
       if (isDonor) {
         if (!selectedOrgId || !email) return alert("Please select an organisation");
       } else {
@@ -117,7 +118,7 @@ const Modal = () => {
       if (!isDonor && inventoryType === 'out' && selectedHospitalId) {
         payload.hospitalId = selectedHospitalId;
       }
-      const { data } = await API.post("/inventory/create-inventory", payload);
+      const { data } = await API.post("/api/inventory/create-inventory", payload);
       if (data?.success) {
         alert("New Record Created");
         window.location.reload();
@@ -126,6 +127,13 @@ const Modal = () => {
       alert(error?.response?.data?.message || 'Failed to submit');
       console.log(error);
       window.location.reload();
+    }
+  };
+
+  // Redirect donor to organisations page when "Donate Blood Now" is clicked
+  const handleDonateBloodNow = () => {
+    if (isDonor) {
+      window.location.href = '/organisations';
     }
   };
 
@@ -158,23 +166,37 @@ const Modal = () => {
               {!isDonor && (
                 <input type="hidden" value={inventoryType} readOnly />
               )}
-              <select
-                className="form-select mb-4"
-                aria-label="Default select example"
-                onChange={(e) => setBloodGroup(e.target.value)}
-              >
-                <option defaultValue={"Open this select menu"}>
-                  Select Blood Group
-                </option>
-                <option value={"O+"}>O+</option>
-                <option value={"O-"}>O-</option>
-                <option value={"AB+"}>AB+</option>
-                <option value={"AB-"}>AB-</option>
-                <option value={"A+"}>A+</option>
-                <option value={"A-"}>A-</option>
-                <option value={"B+"}>B+</option>
-                <option value={"B-"}>B-</option>
-              </select>
+              {isDonor ? (
+                <div className="mb-4">
+                  <label className="form-label">Blood Group</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={bloodGroup}
+                    readOnly
+                    style={{ backgroundColor: '#f8f9fa' }}
+                  />
+                  <small className="text-muted">Your blood group is automatically filled from your profile</small>
+                </div>
+              ) : (
+                <select
+                  className="form-select mb-4"
+                  aria-label="Default select example"
+                  onChange={(e) => setBloodGroup(e.target.value)}
+                >
+                  <option defaultValue={"Open this select menu"}>
+                    Select Blood Group
+                  </option>
+                  <option value={"O+"}>O+</option>
+                  <option value={"O-"}>O-</option>
+                  <option value={"AB+"}>AB+</option>
+                  <option value={"AB-"}>AB-</option>
+                  <option value={"A+"}>A+</option>
+                  <option value={"A-"}>A-</option>
+                  <option value={"B+"}>B+</option>
+                  <option value={"B-"}>B-</option>
+                </select>
+              )}
 
               {isDonor && (
                 <>
@@ -229,7 +251,7 @@ const Modal = () => {
 
               <InputType
                 labelText={isDonor ? "Organisation Email" : "Email"}
-                labelForm={"donarEmail"}
+                labelForm={"donorEmail"}
                 inputType={"email"}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -253,13 +275,23 @@ const Modal = () => {
               >
                 Close
               </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleModalSubmit}
-              >
-                Submit
-              </button>
+              {isDonor ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleDonateBloodNow}
+                >
+                  Browse Organisations
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleModalSubmit}
+                >
+                  Submit
+                </button>
+              )}
             </div>
           </div>
         </div>

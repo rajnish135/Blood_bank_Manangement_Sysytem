@@ -6,6 +6,7 @@ const {
   listRequestsForOrganisation,
   approveRequest,
   rejectRequest,
+  markFulfilledByHospital,
 } = require('../controllers/requestController');
 
 const router = express.Router();
@@ -15,6 +16,7 @@ router.get('/hospital', auth, listRequestsForHospital);
 router.get('/organisation', auth, listRequestsForOrganisation);
 router.post('/:id/approve', auth, approveRequest);
 router.post('/:id/reject', auth, rejectRequest);
+router.post('/:id/fulfilled', auth, markFulfilledByHospital);
 
 module.exports = router;
 

@@ -1,100 +1,173 @@
-import React from "react";
-// import { userMenu } from './Menus/userMenu'
 import { Link, useLocation } from "react-router-dom";
-import "../../../styles/Layout.css";
 import { useSelector } from "react-redux";
+import "../../../styles/Layout.css";
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen, isMobile, onClose }) => {
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
+
+  const handleLinkClick = () => {
+    if (isMobile && onClose) onClose();
+  };
+
   return (
-    <div>
-      <div className="sidebar">
+    <>
+      {/* Overlay - only on mobile */}
+      {isMobile && isOpen && (
+        <div className="overlay show" onClick={onClose}></div>
+      )}
+
+      <div
+        className={`sidebar ${isMobile ? "mobile-sidebar" : ""} ${
+          isOpen ? "open" : ""
+        }`}
+      >
         <div className="menu">
+          {/* Organisation */}
           {user?.role === "organisation" && (
             <>
-              <div
-                className={`menu-item ${location.pathname === "/inventory" && "active"}`}
+              <MenuItem
+                to="/inventory"
+                icon="fa-solid fa-cubes"
+                active={location.pathname === "/inventory"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-cubes"></i>
-                <Link to="/inventory">Inventory</Link>
-              </div>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/donar" && "active"
-                }`}
+                Inventory
+              </MenuItem>
+              <MenuItem
+                to="/donors-list"
+                icon="fa-solid fa-hand-holding-medical"
+                active={location.pathname === "/donors-list"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-hand-holding-medical"></i>
-                <Link to="/donar">Donars</Link>
-              </div>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/hospital" && "active"
-                }`}
+                Donors
+              </MenuItem>
+              <MenuItem
+                to="/hospital"
+                icon="fa-solid fa-truck-medical"
+                active={location.pathname === "/hospital"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-truck-medical"></i>
-                <Link to="/hospital">Hospitals</Link>
-              </div>
+                Hospitals
+              </MenuItem>
+              <MenuItem
+                to="/camps"
+                icon="fa-solid fa-calendar-check"
+                active={location.pathname === "/camps"}
+                onClick={handleLinkClick}
+              >
+                Blood Camps
+              </MenuItem>
+              <MenuItem
+                to="/emergency"
+                icon="fa-solid fa-exclamation-triangle"
+                active={location.pathname === "/emergency"}
+                onClick={handleLinkClick}
+              >
+                Emergency Requests
+              </MenuItem>
+              <MenuItem
+                to="/organisation-dashboard"
+                icon="fa-solid fa-hand-holding-heart"
+                active={location.pathname === "/organisation-dashboard"}
+                onClick={handleLinkClick}
+              >
+                Donation Requests
+              </MenuItem>
             </>
           )}
-          
+
+          {/* Admin */}
           {user?.role === "admin" && (
             <>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/donar-list" && "active"
-                }`}
+              <MenuItem
+                to="/donor-list"
+                icon="fa-solid fa-hand-holding-medical"
+                active={location.pathname === "/donor-list"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-hand-holding-medical"></i>
-                <Link to="/donar-list">Donar List</Link>
-              </div>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/hospital-list" && "active"
-                }`}
+                Donor List
+              </MenuItem>
+              <MenuItem
+                to="/hospital-list"
+                icon="fa-solid fa-truck-medical"
+                active={location.pathname === "/hospital-list"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-truck-medical"></i>
-                <Link to="/hospital-list">Hospital List</Link>
-              </div>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/org-list" && "active"
-                }`}
+                Hospital List
+              </MenuItem>
+              <MenuItem
+                to="/org-list"
+                icon="fa-solid fa-hospital"
+                active={location.pathname === "/org-list"}
+                onClick={handleLinkClick}
               >
-                <i className="fa-solid fa-hospital"></i>
-                <Link to="/org-list">Organisation List</Link>
-              </div>
+                Organisation List
+              </MenuItem>
+              <MenuItem
+                to="/camp-approval"
+                icon="fa-solid fa-calendar-check"
+                active={location.pathname === "/camp-approval"}
+                onClick={handleLinkClick}
+              >
+                Camp Approval
+              </MenuItem>
+              <MenuItem
+                to="/emergency-management"
+                icon="fa-solid fa-exclamation-triangle"
+                active={location.pathname === "/emergency-management"}
+                onClick={handleLinkClick}
+              >
+                Emergency Management
+              </MenuItem>
+              <MenuItem
+                to="/camps-history"
+                icon="fa-solid fa-history"
+                active={location.pathname === "/camps-history"}
+                onClick={handleLinkClick}
+              >
+                Camps History
+              </MenuItem>
             </>
           )}
 
-          {(user?.role === "donar" || user?.role === "hospital") && (
-            <>
-              <div
-                className={`menu-item ${
-                  location.pathname === "/organisation" && "active"
-                }`}
-              >
-                <i className="fa-solid fa-building-ngo"></i>
-                <Link to="/organisation">Organisations</Link>
-              </div>
-            </>
-          )}
-
-          {/* Consumer page removed - hospital acts as consumer */}
-          {user?.role === "donar" && (
-            <div
-              className={`menu-item ${
-                location.pathname === "/donation" && "active"
-              }`}
+          {/* Donor & Hospital */}
+          {(user?.role === "donor" || user?.role === "hospital") && (
+            <MenuItem
+              to="/organisations"
+              icon="fa-solid fa-building-ngo"
+              active={location.pathname === "/organisations"}
+              onClick={handleLinkClick}
             >
-              <i className="fa-solid fa-book-medical"></i>
-              <Link to="/donation">Donations Log</Link>
-            </div>
+              Organisations
+            </MenuItem>
+          )}
+
+          {/* Donor-specific */}
+          {user?.role === "donor" && (
+            <MenuItem
+              to="/donation"
+              icon="fa-solid fa-book-medical"
+              active={location.pathname === "/donation"}
+              onClick={handleLinkClick}
+            >
+              Donations Log
+            </MenuItem>
           )}
         </div>
       </div>
-    </div>
+    </>
   );
 };
+
+const MenuItem = ({ to, icon, active, onClick, children }) => (
+  <div className={`menu-item ${active ? "active" : ""}`}>
+    <i className={icon}></i>
+    <Link to={to} onClick={onClick}>
+      {children}
+    </Link>
+  </div>
+  
+);
 
 export default Sidebar;

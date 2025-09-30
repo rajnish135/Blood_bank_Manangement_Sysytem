@@ -18,6 +18,57 @@ const createRequest = async (req, res) => {
     if (!organisation || organisation.role !== 'organisation') {
       return res.status(400).send({ success: false, message: 'Invalid organisation' });
     }
+
+    // Check if organisation has enough blood stock
+    const currentStock = await inventoryModel.aggregate([
+      { $match: { organisation: new mongoose.Types.ObjectId(organisationId), bloodGroup, inventoryType: 'in' } },
+      { $group: { _id: null, totalIn: { $sum: '$quantity' } } }
+    ]);
+    
+    const outStock = await inventoryModel.aggregate([
+      { $match: { organisation: new mongoose.Types.ObjectId(organisationId), bloodGroup, inventoryType: 'out' } },
+      { $group: { _id: null, totalOut: { $sum: '$quantity' } } }
+    ]);
+    
+    const totalIn = currentStock[0]?.totalIn || 0;
+    const totalOut = outStock[0]?.totalOut || 0;
+    const availableStock = totalIn - totalOut;
+    
+    console.log('Blood request stock check:', {
+      organisationId,
+      bloodGroup,
+      quantity,
+      totalIn,
+      totalOut,
+      availableStock,
+      willReject: availableStock <= 0
+    });
+
+    // Also check if there are any inventory records for this organisation and blood group
+    const allInventory = await inventoryModel.find({ 
+      organisation: new mongoose.Types.ObjectId(organisationId), 
+      bloodGroup 
+    });
+    console.log('All inventory records for this org and blood group:', allInventory);
+    
+    // Auto-reject only if no stock available (0 ml)
+    if (availableStock <= 0) {
+      const request = await requestModel.create({ 
+        organisation: organisationId, 
+        hospital: hospital._id, 
+        bloodGroup, 
+        quantity,
+        status: 'rejected',
+        reason: 'No stock available.'
+      });
+      return res.status(201).send({ 
+        success: true, 
+        message: 'Request auto-rejected due to no stock available', 
+        request,
+        autoRejected: true
+      });
+    }
+
     const request = await requestModel.create({ organisation: organisationId, hospital: hospital._id, bloodGroup, quantity });
     return res.status(201).send({ success: true, message: 'Request created', request });
   } catch (error) {
@@ -68,6 +119,26 @@ const approveRequest = async (req, res) => {
     const reqDoc = await requestModel.findById(id);
     if (!reqDoc || String(reqDoc.organisation) !== String(orgUser._id)) {
       return res.status(404).send({ success: false, message: 'Request not found' });
+    }
+
+    // Check if organisation has enough blood stock
+    const currentStock = await inventoryModel.aggregate([
+      { $match: { organisation: reqDoc.organisation, bloodGroup: reqDoc.bloodGroup, inventoryType: 'in' } },
+      { $group: { _id: null, totalIn: { $sum: '$quantity' } } }
+    ]);
+    
+    const outStock = await inventoryModel.aggregate([
+      { $match: { organisation: reqDoc.organisation, bloodGroup: reqDoc.bloodGroup, inventoryType: 'out' } },
+      { $group: { _id: null, totalOut: { $sum: '$quantity' } } }
+    ]);
+    
+    const availableStock = (currentStock[0]?.totalIn || 0) - (outStock[0]?.totalOut || 0);
+    
+    if (availableStock < reqDoc.quantity) {
+      return res.status(400).send({ 
+        success: false, 
+        message: `Insufficient blood stock. Available: ${availableStock}ml, Required: ${reqDoc.quantity}ml` 
+      });
     }
 
     // create OUT inventory record

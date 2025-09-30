@@ -5,7 +5,7 @@ export const userMenu = [
         icon: 'fa-solid fa-cubes'
     },
     {
-        name: 'Donars',
+        name: 'Donors',
         path:'/donar',
         icon: 'fa-solid fa-hand-holding-medical'
     },
